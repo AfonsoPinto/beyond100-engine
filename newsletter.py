@@ -265,8 +265,8 @@ def _padel_cover(d, out):
     img.resize((300, 345), Image.LANCZOS).save(fp_out, quality=86)
 
 
-def _t(inner, pad="0 24px"):
-    return f'<tr><td style="padding:{pad}">{inner}</td></tr>'
+def _t(inner, pad="0 18px"):
+    return f'<tr><td class="px" style="padding:{pad}">{inner}</td></tr>'
 
 
 def _tbl(inner, style=""):
@@ -277,7 +277,7 @@ def _h2(t, n="", c=VOLT):
     num = f'<td align="right" style="font:700 12px {FONT};color:{SOFT};letter-spacing:1.5px">{esc(str(n))}</td>' if n != "" else ""
     return _t(_tbl(f'<tr><td style="font:800 12px {FONT};letter-spacing:2.5px;color:{c};text-transform:uppercase">'
                    f'<span style="display:inline-block;width:8px;height:8px;border-radius:8px;background:{c};margin-right:8px;vertical-align:1px"></span>{esc(t)}</td>{num}</tr>'),
-              "40px 24px 14px")
+              "40px 18px 14px")
 
 
 def _chip(t, bg, fg=INK):
@@ -292,19 +292,19 @@ def _avatar(url, label, color):
 
 def _item(av, title, sub, right="", href="", last=False):
     a0, a1 = (f'<a href="{esc(href)}" style="color:{CREAM};text-decoration:none"><span style="color:{CREAM}">', "</span></a>") if href else ("", "")
-    return (f'<tr><td width="60" style="padding:12px 0;vertical-align:middle{"" if last else f";border-bottom:1px solid {LINE}"}">{av}</td>'
+    return (f'<tr><td class="av" width="60" style="padding:12px 0;vertical-align:middle{"" if last else f";border-bottom:1px solid {LINE}"}">{av}</td>'
             f'<td style="padding:12px 0;vertical-align:middle{"" if last else f";border-bottom:1px solid {LINE}"}"><div style="font:700 16px/1.3 {FONT};color:{CREAM}">{a0}{title}{a1}</div>'
             f'<div style="font:500 13px/1.45 {FONT};color:{SOFT};margin-top:2px">{sub}</div></td>'
             f'<td align="right" style="padding:12px 0 12px 10px;vertical-align:middle;white-space:nowrap{"" if last else f";border-bottom:1px solid {LINE}"}">{right}</td></tr>')
 
 
 def _panel(rows, bg=CARD, line=LINE):
-    return _t(_tbl(f'<tr><td style="padding:6px 18px">{_tbl(rows)}</td></tr>', f"background:{bg};border:1px solid {line};border-radius:22px"))
+    return _t(_tbl(f'<tr><td class="pi" style="padding:6px 14px">{_tbl(rows)}</td></tr>', f"background:{bg};border:1px solid {line};border-radius:22px"))
 
 
 def _bento(d):
-    cell = lambda v, k, bg, fg, sub: (f'<td width="33%" valign="top" style="padding:0 4px"><div style="background:{bg};border-radius:20px;padding:18px 16px 16px">'
-                                       f'<div style="font:900 38px/1 {FONT};color:{fg};{TIGHT}">{v}</div>'
+    cell = lambda v, k, bg, fg, sub: (f'<td width="33%" valign="top" style="padding:0 4px"><div class="bc" style="background:{bg};border-radius:20px;padding:16px 12px 14px">'
+                                       f'<div class="bn" style="font:900 32px/1 {FONT};color:{fg};{TIGHT}">{v}</div>'
                                        f'<div style="font:800 11px {FONT};color:{fg};letter-spacing:1.5px;text-transform:uppercase;margin-top:10px;opacity:.85">{k}</div>'
                                        f'<div style="font:500 12px/1.35 {FONT};color:{fg};margin-top:4px;opacity:.7">{sub}</div></div></td>')
     beyond = len(d["beyond"])
@@ -328,7 +328,7 @@ def render(d, assets=None):
     rows = ""
     intro = d.get("intro")
     if intro:                                           # 26/11/2026: abertura escrita pelo Gemini a partir dos dados da semana
-        rows += _t(f'<p style="margin:0;font:500 16px/1.6 {FONT};color:{CREAM}">{esc(intro)}</p>', "8px 24px 16px")
+        rows += _t(f'<p style="margin:0;font:500 16px/1.6 {FONT};color:{CREAM}">{esc(intro)}</p>', "8px 18px 16px")
     rows += _bento(d)
     if top:
         rows += _h2("Champion of the week")
@@ -336,12 +336,12 @@ def render(d, assets=None):
             rows += _t(f'<a href="{SITE}/m/{top["id"]}.html"><img src="{A["hero"]}" width="552" alt="{esc(top["name"])}, champion in {esc(top.get("t") or "")}: {esc(top["score"])}" '
                        f'style="display:block;width:100%;max-width:552px;height:auto;border-radius:24px;border:0"></a>')
         else:
-            rows += _panel(_item(_avatar("", "T", VOLT), esc(top["name"]), esc(f'{top.get("t")} · def. {top["loser"]}'), f'<span style="font:900 18px {FONT};color:{VOLT}">{esc(top["score"])}</span>', last=True))
+            rows += _panel(_item(_avatar("", "T", VOLT), esc(top["name"]), esc(f'{top.get("t")} · def. {top["loser"]}') + f'<div style="font:900 18px {FONT};color:{VOLT};margin-top:6px">{esc(top["score"])}</div>', "", last=True))
         rows += _t(_tbl(f'<tr><td style="font:500 15px/1.55 {FONT};color:{SOFT}">'
                         + (f'Ranked <b style="color:{CREAM}">#{top["rank"]}</b> and still the last one standing in <b style="color:{CREAM}">{esc(top.get("t") or "")}</b>. ' if top.get("rank") else "")
-                        + f'Final: {esc(top["score"])} against {esc(top["loser"])}.</td>'
-                        f'<td align="right" width="130" style="vertical-align:middle"><a href="{SITE}/m/{top["id"]}.html" style="display:inline-block;background:{CREAM};color:{INK};font:800 13px {FONT};padding:11px 16px;border-radius:999px;text-decoration:none"><span style="color:{INK}">Full match →</span></a></td></tr>'),
-                   "16px 24px 0")
+                        + f'Final: {esc(top["score"])} against {esc(top["loser"])}.</td></tr>'
+                        f'<tr><td style="padding-top:14px"><a href="{SITE}/m/{top["id"]}.html" style="display:inline-block;background:{CREAM};color:{INK};font:800 13px {FONT};padding:11px 16px;border-radius:999px;text-decoration:none"><span style="color:{INK}">Full match →</span></a></td></tr>'),
+                   "16px 18px 0")
     if d["others"]:
         rows += _h2("More champions", f'{len(d["champs"])} TITLES')
         it = ""
@@ -356,14 +356,14 @@ def render(d, assets=None):
         for u in d["upsets"]:
             gap = u["wr"] - u["lr"]
             rows += _t(f'<a href="{SITE}/m/{u["id"]}.html" style="text-decoration:none">' + _tbl(
-                f'<tr><td style="padding:18px 20px">' + _tbl(
+                f'<tr><td class="pi" style="padding:16px 14px">' + _tbl(
                     f'<tr><td>{_chip(f"{gap} places apart", CORAL, "#3a0d06")}</td><td align="right" style="font:600 12px {FONT};color:{SOFT}">{esc(u["t"] or "")}</td></tr>')
-                + _tbl(f'<tr><td width="50%" style="padding-top:14px;vertical-align:top"><div style="font:900 34px/1 {FONT};color:{CORAL};{TIGHT}">#{u["wr"]}</div>'
+                + _tbl(f'<tr><td width="50%" style="padding-top:14px;vertical-align:top"><div class="big" style="font:900 30px/1 {FONT};color:{CORAL};{TIGHT}">#{u["wr"]}</div>'
                        f'<div style="font:700 15px/1.3 {FONT};color:{CREAM};margin-top:6px">{esc(u["w"])}</div></td>'
-                       f'<td width="50%" align="right" style="padding-top:14px;vertical-align:top"><div style="font:900 34px/1 {FONT};color:{SOFT};{TIGHT};text-decoration:line-through">#{u["lr"]}</div>'
+                       f'<td width="50%" align="right" style="padding-top:14px;vertical-align:top"><div class="big" style="font:900 30px/1 {FONT};color:{SOFT};{TIGHT};text-decoration:line-through">#{u["lr"]}</div>'
                        f'<div style="font:600 15px/1.3 {FONT};color:{SOFT};margin-top:6px">{esc(u["l"])}</div></td></tr>')
                 + f'<div style="font:800 15px {FONT};color:{CREAM};margin-top:12px;{TIGHT}">{esc(u["score"]).replace(" ", "&nbsp;&nbsp;")}</div></td></tr>',
-                f"background:{CARD};border:1px solid {LINE};border-left:4px solid {CORAL};border-radius:20px") + '</a>', "0 24px 10px")
+                f"background:{CARD};border:1px solid {LINE};border-left:4px solid {CORAL};border-radius:20px") + '</a>', "0 18px 10px")
     if any(d["climb"].values()):
         rows += _h2("Climbers", "OFFICIAL RANKINGS")
         allc = [(lg, x) for lg in ("atp", "wta") for x in d["climb"][lg]]
@@ -415,21 +415,21 @@ def render(d, assets=None):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
 <title>The week beyond the top 100 · Week {d['week']}</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-<style>@media (max-width:480px){{.h1{{font-size:46px!important}}}}</style></head>
+<style>@media (max-width:480px){{.h1{{font-size:38px!important}}.px{{padding-left:14px!important;padding-right:14px!important}}.pi{{padding-left:12px!important;padding-right:12px!important}}.po{{padding-left:0!important;padding-right:0!important}}.av{{width:54px!important}}.big{{font-size:26px!important}}.bn{{font-size:28px!important}}.bc{{padding:14px 10px 12px!important}}}}</style></head>
 <body style="margin:0;padding:0;background:#03110c">
 <div style="display:none;max-height:0;overflow:hidden">{len(d['champs'])} champions, {len(d['upsets'])} upsets and the week's biggest climbers, from the courts beyond the top 100.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#03110c"><tr><td align="center" style="padding:20px 8px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#03110c"><tr><td class="po" align="center" style="padding:20px 8px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:{DEEP};border-radius:32px;border:1px solid {LINE}">
-<tr><td style="padding:26px 24px 0">{_tbl(f'<tr><td style="font:900 14px {FONT};color:{CREAM};letter-spacing:1px">BEYOND100</td><td align="right">{_chip(f"Weekly · No. {d['week']}", LINE, CREAM)}</td></tr>')}</td></tr>
-<tr><td style="padding:30px 24px 0;font:700 12px {FONT};color:{SOFT};letter-spacing:2px">{when}</td></tr>
-<tr><td class="h1" style="padding:8px 24px 0;font:900 56px/0.92 {FONT};color:{CREAM};letter-spacing:-2.5px;text-transform:uppercase">The week<br><span style="color:{VOLT}">beyond<br>the top 100</span></td></tr>
-<tr><td style="padding:16px 24px 22px;font:500 16px/1.5 {FONT};color:{SOFT}">Challenger, ITF, WTA 125 and FIP padel. Everything that mattered, in two minutes.</td></tr>
+<tr><td class="px" style="padding:26px 18px 0">{_tbl(f'<tr><td style="font:900 14px {FONT};color:{CREAM};letter-spacing:1px">BEYOND100</td><td align="right">{_chip(f"Weekly · No. {d['week']}", LINE, CREAM)}</td></tr>')}</td></tr>
+<tr><td class="px" style="padding:30px 18px 0;font:700 12px {FONT};color:{SOFT};letter-spacing:2px">{when}</td></tr>
+<tr><td class="h1 px" style="padding:8px 18px 0;font:900 44px/0.95 {FONT};color:{CREAM};letter-spacing:-1.5px;text-transform:uppercase">The week<br><span style="color:{VOLT}">beyond<br>the top 100</span></td></tr>
+<tr><td class="px" style="padding:16px 18px 22px;font:500 16px/1.5 {FONT};color:{SOFT}">Challenger, ITF, WTA 125 and FIP padel. Everything that mattered, in two minutes.</td></tr>
 {rows}
-<tr><td style="padding:40px 24px 0">{_tbl(f'<tr><td style="background:{VOLT};border-radius:24px;padding:26px 24px"><div style="font:900 26px/1.05 {FONT};color:{INK};letter-spacing:-1px">Every player.<br>Every draw.</div>'
+<tr><td class="px" style="padding:40px 18px 0">{_tbl(f'<tr><td style="background:{VOLT};border-radius:24px;padding:26px 24px"><div style="font:900 26px/1.05 {FONT};color:{INK};letter-spacing:-1px">Every player.<br>Every draw.</div>'
     f'<div style="font:600 14px/1.5 {FONT};color:{INK};margin:8px 0 16px;opacity:.8">Live scores, draws and rankings for over 2,000 players.</div>'
     f'<a href="{SITE}" style="display:inline-block;background:{INK};color:{VOLT};font:800 14px {FONT};padding:12px 20px;border-radius:999px;text-decoration:none"><span style="color:{VOLT}">Open beyond100tennis.com →</span></a></td></tr>')}</td></tr>
-<tr><td style="padding:22px 24px 4px">{_tbl(f'<tr><td><a href="https://www.instagram.com/beyond100.tennis/" style="text-decoration:none">{_chip("@beyond100.tennis", LINE, CREAM)}</a> <a href="https://www.instagram.com/beyond100.padel/" style="text-decoration:none">{_chip("@beyond100.padel", "#173f61", CREAM)}</a></td></tr>')}</td></tr>
-<tr><td style="padding:14px 24px 30px;font:500 12px/1.6 {FONT};color:{SOFT}">Photos: licensed (Wikimedia Commons / authorised), credits on the site. You get this because you subscribed on our site. <a href="{{{{unsubscribe_url}}}}" style="color:{SOFT}"><span style="color:{SOFT}">Unsubscribe</span></a></td></tr>
+<tr><td class="px" style="padding:22px 18px 4px">{_tbl(f'<tr><td><a href="https://www.instagram.com/beyond100.tennis/" style="text-decoration:none">{_chip("@beyond100.tennis", LINE, CREAM)}</a> <a href="https://www.instagram.com/beyond100.padel/" style="text-decoration:none">{_chip("@beyond100.padel", "#173f61", CREAM)}</a></td></tr>')}</td></tr>
+<tr><td class="px" style="padding:14px 18px 30px;font:500 12px/1.6 {FONT};color:{SOFT}">Photos: licensed (Wikimedia Commons / authorised), credits on the site. You get this because you subscribed on our site. <a href="{{{{unsubscribe_url}}}}" style="color:{SOFT}"><span style="color:{SOFT}">Unsubscribe</span></a></td></tr>
 </table></td></tr></table></body></html>"""
 
 
