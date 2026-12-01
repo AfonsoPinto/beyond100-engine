@@ -304,7 +304,9 @@ def weekly_report(force=False):
               "direto e curto, para o dono do projeto. Usa só os números do JSON. Estrutura: 1) números da semana vs anterior (com ▲▼), "
               "2) o que correu bem, 3) o que correu mal, 4) até 3 sugestões concretas. Máximo 180 palavras, sem markdown além de quebras de linha. "
               "Compara SEMPRE também com o histórico de 8 semanas e com a melhor semana: se a semana estiver muito abaixo da melhor, "
-              "diz isso logo na primeira linha (ex.: 'ainda 90% abaixo do pico'), mesmo que tenha subido face à semana anterior.")
+              "diz isso logo na primeira linha (ex.: 'ainda 90% abaixo do pico'), mesmo que tenha subido face à semana anterior. "
+              "Até 15/01/2027 NÃO sugiras mudar títulos, endereços (URLs) ou a estrutura das páginas: o site está em recuperação no Google "
+              "e precisa de estabilidade; sugere antes conteúdo, fotos, bios e publicações.")
     txt = _ask(sysmsg, data, "weekly-report", 900, priority="high")
     if not txt:
         return 1
