@@ -234,6 +234,11 @@ def make():
     from reels import make as rm
     expire()
     items = rm_load_inbox()
+    try:                                                              # 1/12/2026: vídeos que o Afonso pôs na pasta do Drive
+        from reels import drive_inbox
+        items = items + drive_inbox.items()
+    except Exception as e:
+        print("Drive: falhou", type(e).__name__)
     if not items:
         return
     st = rm.load()
@@ -252,7 +257,7 @@ def make():
     os.makedirs("_reel", exist_ok=True)
     for pid, it in todo:
         k, rid = "V:" + pid, f"rbcp-{pid}"
-        url = rbcp.link(it)
+        url = rbcp.link(it) or it.get("local")
         F = finals_of(it.get("event") or "", it.get("downloaded"))
         if F is None and url:
             try:
@@ -267,14 +272,15 @@ def make():
                 done[k] = {"tries": 3, "why": "sem link"}
             continue
         FINALS.clear(); FINALS.update(F)
-        src = os.path.join("_reel", "src.mp4")
+        src = it.get("local") or os.path.join("_reel", "src.mp4")
         dst = os.path.join(rm.DIR, rid + ".mp4")
         top3 = "newscut" in (it.get("title") or "").lower().replace(" ", "") and "social" not in (it.get("title") or "").lower()
         try:
-            r = requests.get(url, timeout=300)
-            if r.status_code != 200 or not r.headers.get("content-type", "").startswith("video"):
-                raise ValueError(f"HTTP {r.status_code}")
-            open(src, "wb").write(r.content)
+            if not it.get("local"):
+                r = requests.get(url, timeout=300)
+                if r.status_code != 200 or not r.headers.get("content-type", "").startswith("video"):
+                    raise ValueError(f"HTTP {r.status_code}")
+                open(src, "wb").write(r.content)
             if top3:
                 from reels import rbcp_top3
                 rbcp_top3.make(src, dst, F["tournament"])
