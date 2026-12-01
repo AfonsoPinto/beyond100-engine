@@ -156,6 +156,8 @@ def find_photo(players):
 # junta os artigos por história e o Gemini (sem pesquisa) só escolhe e escreve a partir dos títulos e resumos que o código lhe dá.
 # As fontes são as do código (domínio de cada artigo), não as que a IA diz.
 GN = "https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en"
+BING = "https://www.bing.com/news/search?q={q}&format=rss&setlang=en-US"
+_DBG = []
 TOPICS = ["first Challenger title", "ATP Challenger champion", "WTA 125 title", "ITF tennis title", "tennis first title career",
           "tennis comeback win", "tennis upset qualifier", "tennis retirement announces", "top 100 debut tennis ranking"]
 
@@ -165,16 +167,30 @@ def _rss(q, days=3):
     import xml.etree.ElementTree as ET
     from email.utils import parsedate_to_datetime
     from urllib.parse import quote
-    try:
-        r = requests.get(GN.format(q=quote(q + " when:%dd" % days)), timeout=20, headers={"User-Agent": "Mozilla/5.0 (Beyond100 news)"})
-        root = ET.fromstring(r.content)
-    except Exception as e:
-        print("Notícias: Google News falhou para", q, type(e).__name__)
+    root, bing = None, False
+    for url in (GN.format(q=quote(q + " when:%dd" % days)), BING.format(q=quote(q))):
+        try:
+            r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
+                                                        "Accept-Language": "en-US,en;q=0.9"}, cookies={"CONSENT": "YES+"})
+            root = ET.fromstring(r.content)
+            bing = "bing.com" in url
+            break
+        except Exception as e:
+            _DBG.append(f"{url[:30]} {getattr(r, 'status_code', '?')} {type(e).__name__}")
+    if root is None:
         return []
     out = []
+    cut = (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
     for it in root.iter("item"):
         src = it.find("source")
         site = (src.get("url") if src is not None else "") or ""
+        if bing:                                        # Bing: a ligação já é o artigo; o meio vem do domínio
+            lk = it.findtext("link") or ""
+            m_ = re.search(r"[?&]url=([^&]+)", lk)
+            from urllib.parse import unquote
+            real = unquote(m_.group(1)) if m_ else lk
+            site = "https://" + (urlparse(real).hostname or "")
+            src = None
         title = (it.findtext("title") or "").strip()
         if src is not None and src.text and title.endswith(" - " + src.text):
             title = title[: -len(src.text) - 3]
@@ -183,7 +199,9 @@ def _rss(q, days=3):
             when = parsedate_to_datetime(it.findtext("pubDate")).date().isoformat()
         except Exception:
             when = ""
-        out.append({"title": title, "site": site, "domain": domain(site), "outlet": (src.text if src is not None else "") or "",
+        if when and when < cut:
+            continue
+        out.append({"title": title, "site": site, "domain": domain(site), "outlet": (src.text if src is not None else "") or domain(site),
                     "date": when, "link": it.findtext("link") or "", "snippet": re.sub(r"\s+", " ", desc).strip()[:300]})
     return out
 
@@ -281,7 +299,7 @@ def main():
     log["last_scan"] = time.time()
     cand = candidates()
     arts = gather([c.split(" (")[0] for c in cand])
-    print(f"Notícias: {len(arts)} artigos do Google News (últimos 3 dias).")
+    print(f"Notícias: {len(arts)} artigos (Google News / Bing, últimos 3 dias)." + (f" Falhas: {len(_DBG)} ({_DBG[0]})" if _DBG else ""))
     if not arts:
         json.dump(log, open(LOG, "w", encoding="utf-8"), ensure_ascii=False, indent=1) if not dry else None
         return 0
