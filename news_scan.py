@@ -341,7 +341,7 @@ def main():
             else:
                 st["_photo"] = ph
         if why:
-            print(f"Notícia recusada ({head[:60]}): {why}.")
+            print(f"Notícia recusada ({head[:60]}): {why}. Fontes: {sorted({domain(u) for u in st.get('sources', [])})} · {cat} · {names}")
             log["items"].append({"date": today, "status": "rejected", "reason": why, "headline": head, "category": cat, "players": names, "sources": st.get("links") or st.get("sources", [])})
             continue
         vin = {"headline": head, "summary": summ, "players": st.get("players"),

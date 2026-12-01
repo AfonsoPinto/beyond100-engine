@@ -2,7 +2,7 @@ name: Test news (temporário)
 on:
   push:
     branches: [news/free]
-    paths: [".github/workflows/test_news.yml"]  # 2
+    paths: [".github/workflows/test_news.yml"]  # 3
 permissions:
   contents: read
 jobs:
