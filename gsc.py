@@ -178,6 +178,8 @@ def title_tests(tok, out, old):
     não mostra (subida/descida da semana, data de atualização, próximo jogo). Ao fim de 14 dias compara com os 14 dias antes:
     se os cliques/CTR não melhorarem, o teste fica 'lost' e o site volta ao título normal. Guardado em gsc.json -> title_tests."""
     tests = dict(old.get("title_tests") or {})
+    if os.environ.get("TITLE_TESTS", "0") != "1":   # 1/12/2026: não começa testes novos
+        return tests
     today = dt.date.today()
     lag = dt.timedelta(days=2)                                  # o Search Console tem ~2 dias de atraso
     acts = list(out.get("todo") or []) + list(((out.get("by_sport") or {}).get("padel") or {}).get("todo") or [])   # 12/11/2026: também o padel
