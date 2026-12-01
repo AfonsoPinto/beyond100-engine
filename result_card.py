@@ -1287,6 +1287,8 @@ _TT = None
 def _title_test(slug, name, rk, has_next):
     """Título e frase de abertura do teste (gsc.json -> title_tests, estado 'running' ou 'won'), ou None."""
     global _TT
+    if os.environ.get("TITLE_TESTS", "0") != "1":   # 1/12/2026: testes de títulos parados (queda no Google; títulos estáveis 4-6 semanas)
+        return None
     if _TT is None:
         try:
             _TT = json.load(open("gsc.json", encoding="utf-8")).get("title_tests") or {}
@@ -1993,7 +1995,12 @@ def build_site(out_dir="site", player=None):
     os.makedirs(mdir, exist_ok=True)
     cut = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 45 * 86400))
     _og_cut = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 3 * 86400))
-    _ni_cut = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 7 * 86400))   # 20/11/2026: jogos com mais de 7 dias ficam fora do Google (0 cliques em 28 dias)
+    _ni_cut = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 7 * 86400))
+    try:
+        import reach
+        _SEARCHED = set(reach.searched_slugs())
+    except Exception:
+        _SEARCHED = set()   # 20/11/2026: jogos com mais de 7 dias ficam fora do Google (0 cliques em 28 dias)
     for r in results:
         if r.get("id") is None or r.get("date", "") < cut or webapp.classify(r)[1] != "singles" or r.get("winner") not in (1, 2):
             continue
@@ -2012,6 +2019,11 @@ def build_site(out_dir="site", player=None):
                _crumbs([("Results", "results.html"), (_tn, f"t/{webapp.slugify(_tn)}.html"), (f"{_pw['name']} vs {_pl['name']}", f"m/{r['id']}.html")])]
         LASTMOD[f"m/{r['id']}.html"] = r.get("date", "")
         _old_m = r.get("date", "") < _ni_cut
+        # 1/12/2026 (queda no Google desde 9/11): dos jogos recentes, só as finais e meias e os jogos de quem é pesquisado vão para o Google
+        if not _old_m:
+            _rd_ = (r.get("round") or "").split(" - ")[-1].lower()
+            _old_m = not (_rd_ in ("final", "finals", "semifinal", "semifinals", "semi-final", "semi-finals")
+                          or webapp.slugify(r["p1"]["name"]) in _SEARCHED or webapp.slugify(r["p2"]["name"]) in _SEARCHED)
         if _old_m:
             NOINDEX.add(f"m/{r['id']}.html")
         _rk = lambda p: f" (#{p['rank']})" if isinstance(p.get("rank"), int) else ""
@@ -2090,7 +2102,7 @@ def build_site(out_dir="site", player=None):
         except Exception:
             _ep = {}
         # páginas muito pobres ficam fora do Google até haver mais dados (perfil do ESPN ou próximo jogo marcado já contam)
-        _thin = len(_ms) < 2 and not _h and not _ep.get("n") and not _nx
+        _thin = len(_ms) < 3 and not _h and not _ep.get("n")   # 1/12/2026: mais exigente (antes: < 2 jogos; o próximo jogo bastava)
         try:                                            # quem as pessoas procuram nunca fica fora do Google
             import reach
             if slug_p in reach.searched_slugs():

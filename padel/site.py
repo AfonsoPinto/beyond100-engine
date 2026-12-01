@@ -1250,6 +1250,19 @@ def _player_shell(db, pid, p, r, ms, body):
 _SEEN_GSC = None
 
 
+BIG_LEVELS = {"major", "p1", "p2", "finals"}
+
+
+def _match_indexable(m, t, has_video=False):
+    """1/12/2026 (queda no Google desde 9/11): só vão para o Google os jogos com mais interesse: quartos de final em diante dos
+    torneios Premier (Major, P1, P2, Finals) ou jogos com vídeo. Os outros continuam no site e ligados, mas com noindex."""
+    if not sets_of(m) or (m.get("draw") or "main") != "main":
+        return False
+    if has_video:
+        return True
+    return (t.get("level") or "").lower() in BIG_LEVELS and (m.get("round") or 99) <= 4
+
+
 def _thin(p, ms, rk):
     """Ficha muito pobre fica fora do Google (noindex,follow), com a mesma regra do sitemap: menos de 3 jogos e fora do top 200.
     Exceção: fichas que já aparecem nas pesquisas do Google (gsc.json). (7/11/2026)"""
@@ -1316,6 +1329,8 @@ _TT = None
 
 def _title_test(path):
     """Teste de título em curso (ou ganho) para esta ficha? gsc.json -> title_tests, chave = caminho sem .html."""
+    if os.environ.get("TITLE_TESTS", "0") != "1":   # 1/12/2026: parados (títulos estáveis enquanto o Google reavalia o site)
+        return None
     global _TT
     if _TT is None:
         try:
@@ -1454,7 +1469,7 @@ def page_pair(db, key, team):
             f'<tr><td class="pn"><a href="{pair_path(e["team"])}">{" / ".join(esc(disp(p)) for p in e["team"])}</a></td><td>{e["w"]}-{e["l"]}</td></tr>'
             for e in rows[:15]) + "</tbody></table>")
     body += '<h2 class="dh">Matches</h2><div class="pd-card">' + "".join(match_html(m, db, show_tour=True) for m, _ in ms[:30]) + "</div>"
-    return shell(f"{name}: padel pair results · Beyond Padel", body, pair_path(team), tab="players", noindex=len(ms) < 2)
+    return shell(f"{name}: padel pair results · Beyond Padel", body, pair_path(team), tab="players", noindex=len(ms) < 8)   # 1/12/2026: pares com poucos jogos repetem as fichas dos jogadores
 
 
 def rank_table(rows, db, more_after=None):
@@ -1814,7 +1829,7 @@ def _match_shell(db, m, t, A, Bt, w, v, body):
     _ld = [_ev, _crumbs([("Beyond Padel", "/padel/index.html"), (t.get("name") or "", tpath(t)), (title, mpath(m))])]
     return shell(f"{title}{(' ' + sc) if sc else ''}: {t.get('name')} {m.get('round_name') or ''} · Beyond Padel", body, mpath(m),
                  desc=f"{title}, {m.get('round_name') or ''} at {t.get('name')}: result{', head-to-head and the official video' if v else ' and head-to-head'}.",
-                 tab="results", noindex=not sets_of(m), ld=_ld)
+                 tab="results", noindex=not _match_indexable(m, t, v), ld=_ld)
 
 
 def page_match(db, m):
@@ -2190,9 +2205,9 @@ def build(out_dir="site"):
         if p.get("name") and (len(ms_) >= 3 or (isinstance(rk_, int) and rk_ <= 200)):
             lm[ppath(p)] = max(((m.get("played_at") or "")[:10] for m, _ in ms_), default="")
     for m in db.matches:
-        if not (sets_of(m) and (m.get("draw") or "main") == "main" and team_players(m, "team_1")):
+        if not team_players(m, "team_1"):
             continue
-        if (m.get("round") or 99) <= 8 or (m.get("played_at") or "") >= _cut:      # oitavos em diante, ou recentes
+        if _match_indexable(m, db.tour(m.get("tid"))):                               # 1/12/2026: a mesma regra do noindex
             lm[mpath(m)] = (m.get("played_at") or "")[:10]
     try:                                              # páginas principais em espanhol (7/11/2026)
         from padel import es as _es

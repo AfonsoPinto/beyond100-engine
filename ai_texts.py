@@ -278,7 +278,8 @@ def weekly_report(force=False):
     now = dt.datetime.now(dt.timezone.utc)
     week = now.strftime("%G-W%V")
     rep = _load(REPORT, {})
-    if not force and (now.weekday() != 0 or now.hour < 9 or rep.get("week") == week):
+    redo = rep.get("week") == week and rep.get("v") != 2          # 1/12/2026: refaz o relatório desta semana com o histórico
+    if not force and not redo and (now.weekday() != 0 or now.hour < 9 or rep.get("week") == week):
         return 0
     g = _load("gsc.json", {})
     def wk(daily, a, b):
@@ -286,6 +287,11 @@ def weekly_report(force=False):
         return {"impressions": sum(x.get("i", 0) for x in xs), "clicks": sum(x.get("c", 0) for x in xs)}
     gs = {s: {"last_7_days": wk((g.get("by_sport") or {}).get(s, {}).get("daily") or [], -7, None),
               "previous_7_days": wk((g.get("by_sport") or {}).get(s, {}).get("daily") or [], -14, -7)} for s in ("tennis", "padel")}
+    # 1/12/2026: a semana anterior sozinha escondeu a queda de 9/11 ("crescimento" no fundo); vão também as últimas 8 semanas e o melhor valor
+    dl = g.get("daily") or []
+    weeks = [wk(dl, -7 * (i + 1), (-7 * i) or None) for i in range(8)][::-1]
+    gs["site_weekly_history_oldest_first"] = weeks
+    gs["best_week_ever_impressions"] = max([w["impressions"] for w in weeks] or [0])
     posts = _load("posts.json", {})
     cut = (now - dt.timedelta(days=7)).strftime("%Y-%m-%d")
     sent = [{"id": str(e.get("id")), "reasons": e.get("reasons"), "score": e.get("score")} for d, es in posts.items() if d >= cut
@@ -296,11 +302,13 @@ def weekly_report(force=False):
             "tennis_posts_sent": sent, "padel_posts_sent": pp, "ai_usage": _load(llm.USAGE_FILE, {}).get("history")}
     sysmsg = ("És o analista do Beyond100 (site e Instagram de ténis e padel fora do top 100). Escreve em português de Portugal, "
               "direto e curto, para o dono do projeto. Usa só os números do JSON. Estrutura: 1) números da semana vs anterior (com ▲▼), "
-              "2) o que correu bem, 3) o que correu mal, 4) até 3 sugestões concretas. Máximo 180 palavras, sem markdown além de quebras de linha.")
+              "2) o que correu bem, 3) o que correu mal, 4) até 3 sugestões concretas. Máximo 180 palavras, sem markdown além de quebras de linha. "
+              "Compara SEMPRE também com o histórico de 8 semanas e com a melhor semana: se a semana estiver muito abaixo da melhor, "
+              "diz isso logo na primeira linha (ex.: 'ainda 90% abaixo do pico'), mesmo que tenha subido face à semana anterior.")
     txt = _ask(sysmsg, data, "weekly-report", 900, priority="high")
     if not txt:
         return 1
-    rep = {"week": week, "ts": time.time(), "text": txt.strip()[:2500]}
+    rep = {"week": week, "ts": time.time(), "text": txt.strip()[:2500], "v": 2}
     _save(REPORT, rep)
     print("IA: relatório semanal escrito.")
     return 1
