@@ -151,6 +151,91 @@ def find_photo(players):
     return None
 
 
+# ------------------------------------------------------------------ 1/12/2026: fontes gratuitas
+# A pesquisa web paga (Anthropic) acabou com o crédito; a do Gemini não é gratuita. Agora: o código lê o Google News (RSS, grátis),
+# junta os artigos por história e o Gemini (sem pesquisa) só escolhe e escreve a partir dos títulos e resumos que o código lhe dá.
+# As fontes são as do código (domínio de cada artigo), não as que a IA diz.
+GN = "https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en"
+TOPICS = ["first Challenger title", "ATP Challenger champion", "WTA 125 title", "ITF tennis title", "tennis first title career",
+          "tennis comeback win", "tennis upset qualifier", "tennis retirement announces", "top 100 debut tennis ranking"]
+
+
+def _rss(q, days=3):
+    import html as _h
+    import xml.etree.ElementTree as ET
+    from email.utils import parsedate_to_datetime
+    from urllib.parse import quote
+    try:
+        r = requests.get(GN.format(q=quote(q + " when:%dd" % days)), timeout=20, headers={"User-Agent": "Mozilla/5.0 (Beyond100 news)"})
+        root = ET.fromstring(r.content)
+    except Exception as e:
+        print("Notícias: Google News falhou para", q, type(e).__name__)
+        return []
+    out = []
+    for it in root.iter("item"):
+        src = it.find("source")
+        site = (src.get("url") if src is not None else "") or ""
+        title = (it.findtext("title") or "").strip()
+        if src is not None and src.text and title.endswith(" - " + src.text):
+            title = title[: -len(src.text) - 3]
+        desc = re.sub(r"<[^>]+>", " ", _h.unescape(it.findtext("description") or ""))
+        try:
+            when = parsedate_to_datetime(it.findtext("pubDate")).date().isoformat()
+        except Exception:
+            when = ""
+        out.append({"title": title, "site": site, "domain": domain(site), "outlet": (src.text if src is not None else "") or "",
+                    "date": when, "link": it.findtext("link") or "", "snippet": re.sub(r"\s+", " ", desc).strip()[:300]})
+    return out
+
+
+def gather(cand_names):
+    """Artigos dos últimos 3 dias: temas gerais + os jogadores que acompanhámos (no máximo 12 nomes, para não abusar do serviço)."""
+    qs = [f"tennis {t}" if "tennis" not in t else t for t in TOPICS] + [f'"{n}" tennis' for n in cand_names[:12]]
+    arts, seen = [], set()
+    for q in qs:
+        for a in _rss(q):
+            k = (a["title"].lower(), a["domain"])
+            if a["title"] and k not in seen:
+                seen.add(k)
+                arts.append(a)
+        time.sleep(1)
+    return arts
+
+
+def ask_free(system, payload, max_tokens=1500, feature="news"):
+    """Gemini sem pesquisa web (gratuito). Devolve o JSON da resposta ou None."""
+    llm.PRIORITY = "high"
+    r = llm.post("", json={"model": "gemini", "max_tokens": max_tokens, "system": system, "_feature": feature,
+                           "messages": [{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}, timeout=120)
+    if r.status_code >= 400:
+        print("Notícias: IA indisponível:", r.status_code)
+        return None
+    text = "".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text")
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        return json.loads(m.group(0)) if m else None
+    except ValueError:
+        return None
+
+
+PICK = (
+    "You are the news desk of Beyond100, a tennis account about players and tournaments beyond the top 100 (Challenger, ITF, WTA 125, ATP). "
+    "You get a numbered list of recent news ARTICLES (title, outlet, date, snippet). You cannot browse: use ONLY what these articles say. "
+    "Pick up to 2 genuinely newsworthy stories in these categories: comeback, first_title, ranking (entering the top 100 or a big rise), "
+    "upset, retirement or injury (only if officially announced). For each story list the numbers of ALL the articles that report it. "
+    "Every claim in your headline and summary must be stated in those articles' titles or snippets; no extra facts, no numbers that are not there. "
+    "Right person: check the name carefully. Write in English, paraphrased. headline: max 12 words, factual. summary: max 35 words. "
+    'Reply with JSON only: {"stories":[{"category":"comeback|first_title|ranking|upset|retirement|injury","headline":"...","summary":"...",'
+    '"players":[{"name":"...","country":"..."}],"event_date":"YYYY-MM-DD","articles":[1,4]}]}. If nothing solid, return {"stories":[]}.'
+)
+CHECK = (
+    "You are a strict fact-checker. You get a draft tennis news story and the ONLY articles you may rely on (title, outlet, snippet). "
+    "Check every claim of the headline and summary against those articles: right person, event, round, numbers and wording. "
+    "Anything not clearly stated in them is a failure. Reply with JSON only: {\"verdict\":\"pass|fail\",\"problems\":[\"...\"]}. "
+    "If the input has official_rankings, they are authoritative for ranking numbers."
+)
+
+
 def candidates(limit=30):
     """Jogadores que acompanhámos nos últimos 3 dias (só para orientar a pesquisa)."""
     res = load("results.json", [])
@@ -195,8 +280,20 @@ def main():
             return 0
     log["last_scan"] = time.time()
     cand = candidates()
-    res = ask(RESEARCH, "Players we tracked in the last 3 days (name, country, ranking, tournament):\n" + "\n".join(cand or ["(none)"]), 3, feature="news-search")
+    arts = gather([c.split(" (")[0] for c in cand])
+    print(f"Notícias: {len(arts)} artigos do Google News (últimos 3 dias).")
+    if not arts:
+        json.dump(log, open(LOG, "w", encoding="utf-8"), ensure_ascii=False, indent=1) if not dry else None
+        return 0
+    arts = arts[:120]
+    res = ask_free(PICK, {"players_we_tracked": cand, "articles": [{"n": i + 1, "title": a["title"], "outlet": a["outlet"], "date": a["date"],
+                                                                     "snippet": a["snippet"]} for i, a in enumerate(arts)]}, feature="news-search")
     stories = (res or {}).get("stories") or []
+    for st in stories:                                 # as fontes vêm do código (domínio de cada artigo), nunca do texto da IA
+        idx = [i for i in (st.get("articles") or []) if isinstance(i, int) and 1 <= i <= len(arts)]
+        st["_arts"] = [arts[i - 1] for i in idx]
+        st["sources"] = [a["site"] for a in st["_arts"] if a["site"]]
+        st["links"] = [a["link"] for a in st["_arts"]]
     print(f"Notícias: {len(stories)} candidatas.")
     recent = {n.lower() for i in log["items"] if i.get("date", "") >= (datetime.date.today() - datetime.timedelta(days=14)).isoformat()
               for n in i.get("players", [])}
@@ -227,17 +324,20 @@ def main():
                 st["_photo"] = ph
         if why:
             print(f"Notícia recusada ({head[:60]}): {why}.")
-            log["items"].append({"date": today, "status": "rejected", "reason": why, "headline": head, "category": cat, "players": names, "sources": st.get("sources", [])})
+            log["items"].append({"date": today, "status": "rejected", "reason": why, "headline": head, "category": cat, "players": names, "sources": st.get("links") or st.get("sources", [])})
             continue
-        vin = {k: x for k, x in st.items() if k != "_photo"}
+        vin = {"headline": head, "summary": summ, "players": st.get("players"),
+               "articles": [{"title": a["title"], "outlet": a["outlet"], "date": a["date"], "snippet": a["snippet"]} for a in st["_arts"]]}
         orank = official_ranks(names)
         if orank:
             vin["official_rankings"] = orank
-        v = ask(VERIFY, json.dumps(vin, ensure_ascii=False), 2, 1200, model=captions.FALLBACK_MODEL, feature="news-verify") or {}
+        _txt = json.dumps(vin["articles"], ensure_ascii=False) + " " + " ".join(orank)
+        _bad = [n for n in re.findall(r"\d+", head + " " + summ) if n not in set(re.findall(r"\d+", _txt)) | {time.strftime("%Y")}]
+        v = {"verdict": "fail", "problems": [f"números que não estão nos artigos: {_bad[:4]}"]} if _bad else (ask_free(CHECK, vin, 800, feature="news-verify") or {})
         if v.get("verdict") != "pass":
             why = "verificação falhou: " + "; ".join(v.get("problems") or ["sem resposta"])[:200]
             print(f"Notícia recusada ({head[:60]}): {why}")
-            log["items"].append({"date": today, "status": "rejected", "reason": why, "headline": head, "category": cat, "players": names, "sources": st.get("sources", [])})
+            log["items"].append({"date": today, "status": "rejected", "reason": why, "headline": head, "category": cat, "players": names, "sources": st.get("links") or st.get("sources", [])})
             continue
         chosen = st
         break
@@ -268,14 +368,14 @@ def main():
     facts = {"category": chosen["category"], "headline": chosen["headline"], "summary": chosen["summary"],
              "players": [p for p in chosen["players"] if p.get("name")], "source_names": src_names}
     captions.save_caption(png, "news", facts)
-    print("Notícia pronta:", png, "| fontes:", ", ".join(chosen["sources"]))
+    print("Notícia pronta:", png, "| fontes:", ", ".join(doms))
     if dry:
         return 0
     posts = load(POSTS_FILE, {})
     posts.setdefault(today, []).append({"id": pid, "score": 99, "reasons": ["news"], "file": pid + ".png"})
     json.dump(posts, open(POSTS_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     log["items"].append({"date": today, "status": "posted", "headline": chosen["headline"], "summary": chosen["summary"], "category": chosen["category"],
-                         "players": names, "sources": chosen["sources"], "post": pid})
+                         "players": names, "sources": chosen.get("links") or chosen["sources"], "post": pid})
     log["items"] = log["items"][-120:]
     json.dump(log, open(LOG, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     return 0
