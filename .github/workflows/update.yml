@@ -46,6 +46,7 @@ jobs:
           python -m padel.rbcp fetch || echo "RBCP: busca falhou (ignorado)"
       - name: Build results + site
         env:
+          GSC_KEY: ${{ secrets.GSC_KEY }}            # 1/12/2026: só leitura do Drive (vídeos do RBCP que o Afonso partilha)
           LIVETENNIS_KEY: ${{ secrets.LIVETENNIS_KEY }}
           PADEL_API_KEY: ${{ secrets.PADEL_API_KEY }}
           PADEL_MAX_REQ: ${{ vars.PADEL_MAX_REQ || '10' }}
