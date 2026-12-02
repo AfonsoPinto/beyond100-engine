@@ -1,0 +1,38 @@
+name: Test barras (temporário)
+on:
+  push:
+    branches: [reels/barras]
+    paths: [".github/workflows/test_barras.yml"]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: AfonsoPinto/beyond100, ref: main, token: "${{ secrets.DATA_TOKEN }}", sparse-checkout: "rbcp\npadel/data\n", sparse-checkout-cone-mode: false }
+      - uses: actions/checkout@v4
+        with: { path: _engine }
+      - run: rm -rf _engine/.git && tar -C _engine -cf - . | tar -xf - && echo "_engine/" >> .git/info/exclude
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Pré-visualização (vai só para o repositório privado; ninguém a vê no registo)
+        run: |
+          python - <<'PY'
+          import json, os, requests
+          from padel import rbcp
+          from reels import rbcp_video as rv
+          it = [x for x in json.load(open("rbcp/video_inbox.json")) if x.get("productId") == "CP-V-50443"][0]
+          F = rv.finals_of(it.get("event") or "", it.get("downloaded"))
+          rv.FINALS.clear(); rv.FINALS.update(F)
+          os.makedirs("_reel", exist_ok=True)
+          r = requests.get(rbcp.link(it), timeout=300); print("download:", r.status_code)
+          open("_reel/src.mp4", "wb").write(r.content)
+          os.makedirs("previews", exist_ok=True)
+          rv.render("_reel/src.mp4", "previews/reel_mexico_barras.mp4")
+          os.remove("_reel/src.mp4")
+          print("ok", os.path.getsize("previews/reel_mexico_barras.mp4") // 1000, "KB")
+          PY
+          git config user.name AfonsoPinto && git config user.email 26894011+AfonsoPinto@users.noreply.github.com
+          git add -f previews/reel_mexico_barras.mp4 && git commit -qm "Pré-visualização: Reel Mexico Major sem barras pretas (temporário)" && for i in 1 2 3; do git pull -q --rebase --autostash && git push -q && break; sleep 5; done
