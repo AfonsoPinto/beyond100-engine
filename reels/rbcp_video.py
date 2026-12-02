@@ -129,6 +129,29 @@ def dur(p):
     return float(out or 30)
 
 
+def bars(src):
+    """2/12/2026: o "Social Newscut Clean" pode vir com o jogo em 16:9 e barras pretas já gravadas (em cima e em baixo).
+    Deteta-as com o cropdetect do ffmpeg (sem IA, sem ninguém ver o vídeo) em dois pontos do vídeo; devolve (w, h, x, y)
+    da imagem útil, ou None se o vídeo ocupar o ecrã todo."""
+    T = dur(src)
+    got = []
+    for at in (T * 0.25, T * 0.6):
+        out = subprocess.run(["ffmpeg", "-v", "info", "-ss", f"{at:.1f}", "-t", "4", "-i", src, "-vf", "cropdetect=24:2:0", "-an", "-f", "null", "-"],
+                             capture_output=True, text=True).stderr
+        m = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", out)
+        if m:
+            got.append(tuple(int(v) for v in m[-1]))
+    if len(got) < 2 or abs(got[0][1] - got[1][1]) > 12:
+        return None                                                  # inconclusivo (ex.: cena escura): fica como estava
+    w, h, x, y = got[0]
+    sw, sh = (int(v) for v in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                                               "-of", "csv=p=0", src], capture_output=True, text=True).stdout.strip().split(",")[:2])
+    return (w, h, x, y) if (h < sh * 0.75 and w > sw * 0.9) else None
+
+
+LB_Y = 540                                                         # topo do vídeo 16:9 no ecrã (marca por cima, placar por baixo)
+
+
 def render(src, dst):
     os.makedirs("_reel", exist_ok=True)
     brand_layer().save("_reel/brand.png")
@@ -140,9 +163,19 @@ def render(src, dst):
     T = dur(src)
     e0 = max(0.0, T - 3.0)
     y0 = 1000                                                      # placar: entra a subir, fica, sai a descer (acima da zona da legenda)
+    lb = bars(src)
+    if lb:                                                         # 2/12/2026: barras gravadas -> jogo em largura total sobre o azul da marca
+        bw, bh, bx, by = lb
+        ch = int(round(W * bh / bw / 2) * 2)
+        first = (f"[0:v]crop={bw}:{bh}:{bx}:{by},scale={W}:{ch},setsar=1,"
+                 f"pad={W}:{H}:0:{LB_Y}:color=0x{''.join(f'{c:02x}' for c in DEEP)}[v0];")
+        y0 = LB_Y + ch + 24
+        print(f"RBCP vídeo: barras pretas detetadas, jogo em {W}x{ch} com o placar por baixo.")
+    else:
+        first = f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[v0];"
     def mv(a, b):
         return (f"if(lt(t,{a}+0.35),{H}-(t-{a})/0.35*({H}-{y0}),if(gt(t,{b}-0.3),{y0}+(t-({b}-0.3))/0.3*({H}-{y0}),{y0}))")
-    fc = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[v0];"
+    fc = (first +
           f"[v0][1:v]overlay=0:0:enable='lt(t,{e0})'[v1];"
           f"[v1][2:v]overlay=0:'{mv(0.4, 2.6)}':enable='between(t,0.4,2.6)'[v2];"
           f"[v2][3:v]overlay=0:'{mv(2.7, 4.9)}':enable='between(t,2.7,4.9)'[v3];"
