@@ -21,6 +21,9 @@ W, H = 1080, 1920
 NAVY, DEEP, CREAM, VOLT, SOFT = (12, 46, 74), (8, 26, 44), (247, 242, 230), (217, 242, 61), (169, 192, 214)
 FD = "fonts"
 CREDIT = "© Red Bull Media House"
+# 2/12/2026 (Afonso): zona segura do Instagram. No telemóvel o Reel 9:16 enche o ecrã e perde ~100 px de cada lado,
+# e os botões do Instagram tapam a coluna da direita: nada de texto fora de SAFE_L..SAFE_R, nem crédito em baixo.
+SAFE_L, SAFE_R = 110, W - 200
 
 FINALS = {}                                                        # preenchido por cada vídeo (ver finals_of)
 INBOX = os.path.join("rbcp", "video_inbox.json")
@@ -56,19 +59,21 @@ def shade(img, y0, y1, a0, a1):
 
 
 def brand_layer():
-    """Sempre visível: marca em cima, crédito em baixo (termos 4.6 a: crédito junto ao conteúdo)."""
+    """Sempre visível, em cima: marca, torneio e o crédito logo por baixo (termos 4.6 a: crédito junto ao conteúdo e legível;
+    2/12/2026: em baixo ficava tapado pelos botões do Instagram)."""
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    shade(im, 180, 420, 150, 0)
-    shade(im, H - 560, H - 380, 0, 150)
+    shade(im, 180, 480, 160, 0)
     d = ImageDraw.Draw(im)
     TY = 262                                                       # abaixo do nome da conta e do "Áudio original" do Instagram
-    x = pill(d, 60, TY, "BEYOND PADEL", CREAM, NAVY, 30)
-    pill(d, x + 14, TY, f"{FINALS['tournament']} · {FINALS.get('tag', 'FINALS')}", (0, 0, 0, 0), CREAM, 30)
-    d.rounded_rectangle([x + 14, TY, x + 14 + d.textlength(f"{FINALS['tournament']} · {FINALS.get('tag', 'FINALS')}", font=f("Inter-ExtraBold.otf", 30)) + 40, TY + 56],
-                        radius=28, outline=CREAM, width=3)
-    BY = H - 440                                                   # acima da legenda e dos botões do Instagram
-    d.text((W - 160, BY), CREDIT, font=f("Inter-SemiBold.otf", 28), fill=SOFT, anchor="rm")
-    d.text((60, BY), "@beyond100.padel", font=f("Inter-Bold.otf", 30), fill=CREAM, anchor="lm")
+    x = pill(d, SAFE_L, TY, "BEYOND PADEL", CREAM, NAVY, 30)
+    tag = f"{FINALS['tournament']} · {FINALS.get('tag', 'FINALS')}"
+    tf = f("Inter-ExtraBold.otf", 30)
+    while d.textlength(tag, font=tf) + 40 > SAFE_R - (x + 14) and tf.size > 20:
+        tf = f("Inter-ExtraBold.otf", tf.size - 2)
+    tw = d.textlength(tag, font=tf)
+    d.rounded_rectangle([x + 14, TY, x + 14 + tw + 40, TY + 56], radius=28, outline=CREAM, width=3)
+    d.text((x + 34 + tw / 2, TY + 28), tag, font=tf, fill=CREAM, anchor="mm")
+    d.text((SAFE_L + 4, TY + 56 + 22), CREDIT, font=f("Inter-SemiBold.otf", 28), fill=CREAM, anchor="lt")
     return im
 
 
@@ -76,7 +81,7 @@ def score_layer(fin):
     """Placar ao estilo de transmissão (diferente dos cartões dos posts): uma final de cada vez, a subir de baixo."""
     im = Image.new("RGBA", (W, 420), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    x0, x1 = 48, W - 150                                           # não passa por baixo dos botões do Instagram (direita)
+    x0, x1 = SAFE_L, SAFE_R                                        # zona segura (laterais cortadas no telemóvel e botões do Instagram)
     d.rounded_rectangle([x0, 0, x0 + 330, 64], radius=18, fill=VOLT)
     d.rectangle([x0, 40, x0 + 330, 64], fill=VOLT)
     d.text((x0 + 24, 32), f"{fin['label']}'S FINAL", font=f("Inter-ExtraBold.otf", 30), fill=NAVY, anchor="lm")

@@ -140,10 +140,10 @@ def title_layer(tournament, rank):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     vt = (H - 608) // 2
-    d.rounded_rectangle([40, vt - 190, W - 140, vt - 14], radius=26, fill=rv.DEEP + (215,))
-    d.text((70, vt - 168), "TOP 3 POINTS", font=rv.f("InterDisplay-Black.otf", 80), fill=rv.CREAM)
-    d.text((72, vt - 70), tournament, font=rv.f("Inter-ExtraBold.otf", 36), fill=rv.VOLT)
-    d.text((W - 170, vt - 102), f"#{rank}", font=rv.f("InterDisplay-Black.otf", 150), fill=rv.VOLT, anchor="rm")
+    d.rounded_rectangle([rv.SAFE_L - 14, vt - 190, rv.SAFE_R, vt - 14], radius=26, fill=rv.DEEP + (215,))
+    d.text((rv.SAFE_L, vt - 168), "TOP 3 POINTS", font=rv.f("InterDisplay-Black.otf", 80), fill=rv.CREAM)
+    d.text((rv.SAFE_L + 2, vt - 70), tournament, font=rv.f("Inter-ExtraBold.otf", 36), fill=rv.VOLT)
+    d.text((rv.SAFE_R - 30, vt - 102), f"#{rank}", font=rv.f("InterDisplay-Black.otf", 150), fill=rv.VOLT, anchor="rm")
     return im
 
 
