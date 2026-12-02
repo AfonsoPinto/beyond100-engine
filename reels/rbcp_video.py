@@ -130,23 +130,25 @@ def dur(p):
 
 
 def bars(src):
-    """2/12/2026: o "Social Newscut Clean" pode vir com o jogo em 16:9 e barras pretas já gravadas (em cima e em baixo).
-    Deteta-as com o cropdetect do ffmpeg (sem IA, sem ninguém ver o vídeo) em dois pontos do vídeo; devolve (w, h, x, y)
-    da imagem útil, ou None se o vídeo ocupar o ecrã todo."""
+    """2/12/2026: o "Social Newscut Clean" pode vir com o jogo em 16:9 e barras escuras já gravadas (em cima e em baixo).
+    Deteta-as com o cropdetect do ffmpeg (sem IA, sem ninguém ver o vídeo) em 8 pontos do vídeo; devolve (w, h, x, y)
+    da imagem útil (a maior altura encontrada, para nunca cortar jogo), ou None se o vídeo ocupar o ecrã todo."""
     T = dur(src)
+    sw, sh = (int(v) for v in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                                               "-of", "csv=p=0", src], capture_output=True, text=True).stdout.strip().split(",")[:2])
     got = []
-    for at in (T * 0.25, T * 0.6):
-        out = subprocess.run(["ffmpeg", "-v", "info", "-ss", f"{at:.1f}", "-t", "4", "-i", src, "-vf", "cropdetect=24:2:0", "-an", "-f", "null", "-"],
-                             capture_output=True, text=True).stderr
+    for i in range(8):
+        at = T * (0.1 + 0.1 * i)
+        out = subprocess.run(["ffmpeg", "-v", "info", "-ss", f"{at:.1f}", "-t", "1.5", "-i", src, "-vf", "cropdetect=limit=40:round=2:reset=0",
+                              "-an", "-f", "null", "-"], capture_output=True, text=True).stderr
         m = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", out)
         if m:
             got.append(tuple(int(v) for v in m[-1]))
-    if len(got) < 2 or abs(got[0][1] - got[1][1]) > 12:
-        return None                                                  # inconclusivo (ex.: cena escura): fica como estava
-    w, h, x, y = got[0]
-    sw, sh = (int(v) for v in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
-                                               "-of", "csv=p=0", src], capture_output=True, text=True).stdout.strip().split(",")[:2])
-    return (w, h, x, y) if (h < sh * 0.75 and w > sw * 0.9) else None
+    print(f"RBCP vídeo: {sw}x{sh}, cropdetect {sorted(set(got))[:4]}")
+    if len(got) < 5:
+        return None
+    w, h, x, y = max(got, key=lambda g: g[1])                       # a maior área útil vista (não corta jogo nas cenas claras)
+    return (sw, h, 0, y) if h < sh * 0.8 else None                  # só barras em cima/em baixo: a largura fica toda
 
 
 LB_Y = 540                                                         # topo do vídeo 16:9 no ecrã (marca por cima, placar por baixo)
