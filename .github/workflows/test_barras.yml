@@ -2,7 +2,7 @@ name: Test barras (temporário)
 on:
   push:
     branches: [reels/barras]
-    paths: [".github/workflows/test_barras.yml"]  # 3
+    paths: [".github/workflows/test_barras.yml"]  # 4
 permissions:
   contents: read
 jobs:
