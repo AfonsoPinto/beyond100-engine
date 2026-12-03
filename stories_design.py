@@ -190,10 +190,10 @@ def watch(day_label, matches):
             rk = f"#{p['rank']}" if p.get("rank") else ""
             if "/" in p["name"]:                                     # padel: um nome por linha
                 a, b = [x.strip().upper() for x in p["name"].split("/", 1)]
-                d.text((cx, y + 222), a, font=mc._fit(d, a, "black", 30, 270, 16), fill=CREAM, anchor="ms")
-                d.text((cx, y + 256), b, font=mc._fit(d, b, "black", 30, 270, 16), fill=CREAM, anchor="ms")
+                d.text((cx, y + 236), a, font=mc._fit(d, a, "black", 28, 270, 16), fill=CREAM, anchor="ms")
+                d.text((cx, y + 266), b, font=mc._fit(d, b, "black", 28, 270, 16), fill=CREAM, anchor="ms")
                 if rk:
-                    d.text((cx, y + 286), rk, font=mc.F("med", 20), fill=SOFT, anchor="ms")
+                    d.text((cx, y + 292), rk, font=mc.F("med", 20), fill=SOFT, anchor="ms")
             else:
                 parts = p["name"].split()
                 first, rest = (parts[0], " ".join(parts[1:]).upper()) if len(parts) > 1 else ("", p["name"].upper())

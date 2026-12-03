@@ -278,6 +278,28 @@ def _has_official(st, i):
         return False
 
 
+def _reel_story(i, vid):
+    """3/12/2026 (Afonso): o vídeo do Reel também sai na story, logo a seguir e fora do limite de stories do dia.
+    Vídeos do Red Bull Content Pool: o crédito já vem no vídeo e a story marca @redbull (termos 4.6 c), como o Reel."""
+    try:
+        import ig_api
+        if not ig_api.available(i["sport"]) or os.environ.get("REEL_STORY", "1") != "1":
+            return
+        tags = [{"username": u, "x": 0.5, "y": 0.88} for u in ("redbull", "premierpadel")] if i["kind"] in ("rbcp", "rbcp_top3") else None
+        try:
+            ig_api.publish_story(i["sport"], video_url=vid, user_tags=tags)
+        except ig_api.IGError as er:
+            if not tags:
+                raise
+            print(f"reels: story de {i['id']} sem marcações ({er})")
+            ig_api.publish_story(i["sport"], video_url=vid)
+        i["story"] = iso(now())
+        print(f"reels: {i['id']} também na story")
+    except Exception as e:
+        i["story_error"] = str(e)[:200]
+        print(f"reels: story de {i['id']} falhou ({type(e).__name__}: {str(e)[:120]})")
+
+
 def publish():
     """Publica no máximo 1 Reel por execução, à hora marcada, dentro do horário e do máximo de posts do dia (o Reel conta)."""
     import requests
@@ -339,6 +361,7 @@ def publish():
             print(f"reels: envio de {i['id']} falhou ({type(e).__name__})"); break
         i["posted"] = iso(now()); changed = True
         print(f"reels: {i['id']} enviado para o Instagram ({used + 1}/{c['cap']} hoje)")
+        _reel_story(i, vid)
         break
     if changed:
         json.dump(st, open(STATE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

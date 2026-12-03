@@ -294,9 +294,11 @@ def _send_carousels():
     return False
 
 
-def _send_stories():
+def _send_stories(account="tennis", path=None):
+    """Envia as stories da fila (ténis: stories.json; padel: padel/data/stories.json). Regras iguais nas duas contas."""
+    path = path or STORIES_FILE
     try:
-        with open(STORIES_FILE, encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             queue = json.load(f)
     except (OSError, ValueError):
         return
@@ -305,7 +307,7 @@ def _send_stories():
     for c in stale:                              # stories são do dia: as antigas nunca saem
         c["sent"], c["skipped"] = True, "stale"
     if stale:
-        with open(STORIES_FILE, "w", encoding="utf-8") as f:
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(queue, f, ensure_ascii=False, indent=2)
     nowm = time.strftime("%Y-%m-%d %H:%M", time.gmtime())
     late = [c for c in queue if not c.get("sent") and c.get("expires") and c["expires"] <= nowm]
@@ -313,7 +315,7 @@ def _send_stories():
         c["sent"], c["skipped"] = True, "late"
         print(f"Story {c['id']}: já desatualizada, não sai.")
     if late:
-        with open(STORIES_FILE, "w", encoding="utf-8") as f:
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(queue, f, ensure_ascii=False, indent=2)
     pending = [c for c in queue if not c.get("sent")]
     sent_today = sorted(c.get("sent_at") or "" for c in queue if c.get("sent") and not c.get("skipped") and (c.get("sent_at") or "")[:10] == today)
@@ -328,7 +330,12 @@ def _send_stories():
     url = os.environ.get("MAKE_WEBHOOK_STORY_URL")
     if not pending:
         return
-    if _backend() != "graph" and not url:
+    import ig_api
+    graph = ig_api.available(account) if account != "tennis" else _backend() == "graph"
+    if account != "tennis" and not graph:
+        print("Stories de padel só saem pela API da Meta (sem token): nada enviado.")
+        return
+    if not graph and not url:
         print(f"{len(pending)} stories na fila, mas falta MAKE_WEBHOOK_STORY_URL: nada enviado.")
         return
     import requests
@@ -336,22 +343,21 @@ def _send_stories():
         if not _image_ready(f"{SITE_URL}/posts/{c['image']}", 60):
             continue
         try:
-            if _backend() == "graph":
-                import ig_api
+            if graph:
                 try:
-                    ig_api.publish_story("tennis", image_url=f"{SITE_URL}/posts/{c['image']}", user_tags=c.get("tags") or None)
+                    ig_api.publish_story(account, image_url=f"{SITE_URL}/posts/{c['image']}", user_tags=c.get("tags") or None)
                 except ig_api.IGError as ex:
                     if not c.get("tags"):
                         raise
                     print(f"Story {c['id']}: marcações recusadas ({ex}), sai sem elas.")
-                    ig_api.publish_story("tennis", image_url=f"{SITE_URL}/posts/{c['image']}")
+                    ig_api.publish_story(account, image_url=f"{SITE_URL}/posts/{c['image']}")
             else:
                 requests.post(url, json={"id": c["id"], "image_url": f"{SITE_URL}/posts/{c['image']}"}, timeout=30).raise_for_status()
         except Exception as ex:
             print(f"Story {c['id']}: falhou ({type(ex).__name__}), tenta de novo mais tarde.")
             continue
         c["sent"], c["sent_at"] = True, time.strftime("%Y-%m-%d %H:%M", time.gmtime())
-        with open(STORIES_FILE, "w", encoding="utf-8") as f:
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(queue, f, ensure_ascii=False, indent=2)
         print(f"Story {c['id']}: enviado.")
 

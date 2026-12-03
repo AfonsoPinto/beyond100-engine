@@ -140,6 +140,7 @@ jobs:
           if [ "$FAST" != "1" ]; then python -m padel.fetch || echo "padel: sincronização falhou (ignorado)"; fi
           python -m padel.site site || echo "padel: site falhou (ignorado)"
           python -m padel.posts make || echo "padel: posts falharam (ignorado)"
+          python -m padel.stories make || echo "padel: stories falharam (ignorado)"
           if [ "$FAST" != "1" ]; then python -m reels.rbcp_video || echo "reels RBCP: falharam (ignorado)"; fi
           if [ "$FAST" != "1" ]; then python -m reels.make site || echo "reels: falharam (ignorado)"; else python -m reels.make site --no-render || true; fi
           if [ "$FAST" != "1" ]; then python newsletter.py || echo "newsletter: falhou (ignorado)"; fi
@@ -221,10 +222,11 @@ jobs:
           if [ "${REELS_AUTO:-0}" = "1" ]; then python -m reels.make publish || echo "reels: envio falhou (ignorado)"; else echo "reels: publicação em pausa"; fi
           python publisher.py send
           python -m padel.posts send || echo "padel: envio falhou (ignorado)"
+          python -m padel.stories send || echo "padel: stories falharam (ignorado)"
           python ig_comments.py || echo "comentários: leitura falhou (ignorado)"
       - name: Save sent flags
         run: |
-          bash _engine/save_state.sh "Update posts" posts.json carousels.json stories.json spend.json llm_usage.json ig_status.json ig_comments.json padel/data/posts.json reels.json
+          bash _engine/save_state.sh "Update posts" posts.json carousels.json stories.json spend.json llm_usage.json ig_status.json ig_comments.json padel/data/posts.json padel/data/stories.json reels.json
       - name: Credit check (estimated Anthropic balance)
         env:
           ANTHROPIC_CREDIT_USD: ${{ vars.ANTHROPIC_CREDIT_USD }}
