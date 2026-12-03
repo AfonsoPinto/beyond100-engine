@@ -306,7 +306,9 @@ def weekly_report(force=False):
               "Compara SEMPRE também com o histórico de 8 semanas e com a melhor semana: se a semana estiver muito abaixo da melhor, "
               "diz isso logo na primeira linha (ex.: 'ainda 90% abaixo do pico'), mesmo que tenha subido face à semana anterior. "
               "Até 15/01/2027 NÃO sugiras mudar títulos, endereços (URLs) ou a estrutura das páginas: o site está em recuperação no Google "
-              "e precisa de estabilidade; sugere antes conteúdo, fotos, bios e publicações.")
+              "e precisa de estabilidade; sugere antes conteúdo, fotos, bios e publicações. "
+              "Não sugiras publicar mais vezes: o limite de 3 posts por dia por conta (Reels incluídos) é uma regra fixa. "
+              "Cada sugestão tem de ser concreta (o quê, onde e porquê), nunca genérica como 'otimizar' ou 'focar'.")
     txt = _ask(sysmsg, data, "weekly-report", 900, priority="high")
     if not txt:
         return 1
