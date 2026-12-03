@@ -117,9 +117,9 @@ def _user_tags(tag):
     pl, tn = tag if isinstance(tag, tuple) else (tag, "")
     out = []
     if pl:
-        out.append({"username": pl, "x": 0.5, "y": 0.45})
+        out.append({"username": pl.lstrip("@"), "x": 0.5, "y": 0.45})   # a API quer o nome sem "@"
     if tn:
-        out.append({"username": tn, "x": 0.5, "y": 0.12})
+        out.append({"username": tn.lstrip("@"), "x": 0.5, "y": 0.12})
     return json.dumps(out) if out else ""
 
 
