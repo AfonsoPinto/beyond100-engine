@@ -31,10 +31,19 @@ def main():
         print("Sem IG_ACCESS_TOKEN: nada a fazer.")
         return 0
     base = f"https://{HOST}/{VER}"
-    if not os.environ.get("IG_USER_ID"):                       # sem o segredo: pergunta à própria API de quem é o token
-        me = _get(f"{base}/me", fields="user_id,username")
-        os.environ["IG_USER_ID"] = str(me.get("user_id") or me.get("id") or "")
-        print("Conta:", me.get("username"))
+    if not os.environ.get("IG_USER_ID"):                       # sem o segredo: descobre a conta pelo token
+        if "facebook" in HOST:                                   # token de sistema (Facebook): página -> conta do Instagram
+            pages = _get(f"{base}/me/accounts", fields="name,instagram_business_account{id,username}").get("data") or []
+            ig = [(p.get("instagram_business_account") or {}) for p in pages]
+            ig = [x for x in ig if x.get("id")]
+            want = os.environ.get("IG_USERNAME", "")
+            ig = [x for x in ig if not want or x.get("username") == want] or ig
+            print("Contas que o token vê:", [x.get("username") for x in ig])
+            os.environ["IG_USER_ID"] = ig[0]["id"] if ig else ""
+        else:
+            me = _get(f"{base}/me", fields="user_id,username")
+            os.environ["IG_USER_ID"] = str(me.get("user_id") or me.get("id") or "")
+            print("Conta:", me.get("username"))
         if not os.environ["IG_USER_ID"]:
             return 0
     since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=60)
