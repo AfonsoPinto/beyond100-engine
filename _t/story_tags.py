@@ -1,4 +1,4 @@
-import json, ig_api
+import json, sys; sys.path.insert(0, "."); import ig_api
 img = "https://beyond100tennis.com/posts/story-results-2026-12-02.jpg"
 uid = ig_api.user_id("tennis")
 for label, tags in [("com x,y", [{"username": "beyond100.padel", "x": 0.5, "y": 0.5}]), ("sem x,y", [{"username": "beyond100.padel"}])]:
