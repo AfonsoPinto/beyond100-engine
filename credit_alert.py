@@ -26,7 +26,8 @@ def main():
         alert = float(os.environ.get("ANTHROPIC_ALERT_USD") or 1.5)
     except ValueError:
         credit, since, alert = None, "", 1.5
-    if d.get("credit_error") and (not since or d["credit_error"][:10] >= since):
+    recent = (datetime.date.today() - datetime.timedelta(days=2)).isoformat()
+    if d.get("credit_error") and d["credit_error"][:10] >= recent and (not since or d["credit_error"][:10] >= since):
         reason = "a Anthropic recusou um pedido por falta de saldo"
     elif credit is not None and since:
         spent = sum(v.get("usd", 0) for k, v in (d.get("days") or {}).items() if k >= since)

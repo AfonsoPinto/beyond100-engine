@@ -347,7 +347,7 @@ def _send_stories(account="tennis", path=None):
                 try:
                     ig_api.publish_story(account, image_url=f"{SITE_URL}/posts/{c['image']}", user_tags=c.get("tags") or None)
                 except ig_api.IGError as ex:
-                    if not c.get("tags"):
+                    if not c.get("tags") or "fetch" in str(ex).lower():   # imagem ainda não acessível à Meta: tenta na próxima
                         raise
                     print(f"Story {c['id']}: marcações recusadas ({ex}), sai sem elas.")
                     ig_api.publish_story(account, image_url=f"{SITE_URL}/posts/{c['image']}")
