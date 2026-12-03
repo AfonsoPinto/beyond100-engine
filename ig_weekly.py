@@ -97,6 +97,25 @@ def handles_from(account, source, names, skip=None):
     return found
 
 
+def padel_wikidata(names):
+    """Jogadores de padel na Wikidata (profissão "padel player") com perfil de Instagram e o nome completo igual ao nosso (e único)."""
+    import requests
+    q = ("SELECT ?pLabel ?ig WHERE { ?p wdt:P106 ?occ . ?occ rdfs:label \"padel player\"@en . ?p wdt:P2003 ?ig . "
+         "SERVICE wikibase:label { bd:serviceParam wikibase:language \"en,es,pt,it,fr\". } }")
+    r = requests.get("https://query.wikidata.org/sparql", params={"query": q, "format": "json"},
+                     headers={"User-Agent": "beyond100-bot/1.0 (beyond100tennis.com)"}, timeout=60)
+    ours = {}
+    for nm in names:
+        ours.setdefault(_n(nm), []).append(nm)
+    out = {}
+    for x in r.json()["results"]["bindings"]:
+        m = ours.get(_n(x["pLabel"]["value"])) or []
+        ig = x["ig"]["value"].strip().lstrip("@")
+        if len(m) == 1 and re.fullmatch(r"[A-Za-z0-9._]{1,30}", ig):
+            out[m[0]] = "@" + ig
+    return out
+
+
 def main():
     out = _load(INSIGHTS, {})
     for acc in ("tennis", "padel"):
@@ -140,9 +159,13 @@ def main():
                             if _n(k) not in known})
             except ig_api.IGError as e:
                 print(f"Perfis ({src}): falhou ({e})")
+        try:                                               # as contas oficiais de padel não põem @ nas legendas: Wikidata
+            new.update({k: v for k, v in padel_wikidata(names).items() if _n(k) not in known and k not in new})
+        except Exception as e:
+            print(f"Perfis de padel (Wikidata): falhou ({type(e).__name__})")
         h.update(new)
         json.dump(h, open(PADEL_HANDLES, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        print(f"Perfis de padel: {len(new)} novos ({', '.join(sorted(new)[:8])}{'…' if len(new) > 8 else ''}).")
+        print(f"Perfis de padel: {len(new)} novos ({len([k for k in h if not k.startswith('_')])} no total).")
     return 0
 
 
