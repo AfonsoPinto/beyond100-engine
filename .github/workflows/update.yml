@@ -214,6 +214,8 @@ jobs:
           DAY_MAX_POSTS: ${{ vars.DAY_MAX_POSTS }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_ACCESS_TOKEN_PADEL: ${{ secrets.IG_ACCESS_TOKEN_PADEL }}
+          IG_BACKEND: ${{ vars.IG_BACKEND }}
         run: |
           # 18/11/2026 (Afonso): PoC 3D aprovado, publicação automática ligada (à experiência). Pausa: variável REELS_AUTO=0
           if [ "${REELS_AUTO:-0}" = "1" ]; then python -m reels.make publish || echo "reels: envio falhou (ignorado)"; else echo "reels: publicação em pausa"; fi

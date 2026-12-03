@@ -994,7 +994,8 @@ def send():
         print("Padel: PADEL_PUBLISH não está a 1, nada enviado.")
         return
     url = os.environ.get("MAKE_WEBHOOK_URL")
-    if not url:
+    import ig_api
+    if not url and not ig_api.available("padel"):
         return
     import requests
     q = qload()
@@ -1044,11 +1045,17 @@ def send():
             if requests.head(img, timeout=20).status_code != 200:
                 print(f"Padel {e['id']}: imagem ainda não está no site, fica para a próxima.")
                 continue
-            _r = requests.post(url, json={"image_url": img, "caption": caption(e), "id": f"padel-{e['id']}", "account": "padel",
-                                          "tag_username": "", "tag_tournament": "", "user_tags": []}, timeout=90)
-            _r.raise_for_status()
-            import ig_status
-            ok, msg = ig_status.parse(_r)
+            import ig_api, ig_status
+            if ig_api.available("padel"):           # 3/12/2026: API oficial da Meta (token IG_ACCESS_TOKEN_PADEL)
+                try:
+                    ok, msg = True, ig_api.publish_image("padel", img, caption(e))
+                except ig_api.IGError as er:
+                    ok, msg = False, str(er)
+            else:
+                _r = requests.post(url, json={"image_url": img, "caption": caption(e), "id": f"padel-{e['id']}", "account": "padel",
+                                              "tag_username": "", "tag_tournament": "", "user_tags": []}, timeout=90)
+                _r.raise_for_status()
+                ok, msg = ig_status.parse(_r)
             ig_status.record("padel", e["id"], ok, msg)
             if ok is False:                          # 25/11/2026: o Instagram recusou: tenta outra vez (máx. 3)
                 e["ig_tries"] = int(e.get("ig_tries") or 0) + 1

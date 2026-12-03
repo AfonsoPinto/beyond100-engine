@@ -282,8 +282,9 @@ def publish():
     """Publica no máximo 1 Reel por execução, à hora marcada, dentro do horário e do máximo de posts do dia (o Reel conta)."""
     import requests
     url = (os.environ.get("MAKE_WEBHOOK_REEL_URL") or "").strip()
-    if not url:
-        print("reels: sem MAKE_WEBHOOK_REEL_URL, ficam no admin para publicar à mão."); return
+    import ig_api
+    if not url and not (ig_api.available("tennis") or ig_api.available("padel")):
+        print("reels: sem MAKE_WEBHOOK_REEL_URL nem token da Meta, ficam no admin para publicar à mão."); return
     st = load()
     try: manual = set(json.load(open("reel_posted_ids.json", encoding="utf-8")))
     except (OSError, ValueError): manual = set()
@@ -318,10 +319,16 @@ def publish():
         try:
             if requests.head(vid, timeout=20).status_code != 200:
                 print(f"reels: {i['id']} ainda não está no site"); continue
-            _r = requests.post(url, json={"video_url": vid, "caption": i["caption"], "id": i["id"], "account": i["sport"], "kind": "reel"}, timeout=120)
-            _r.raise_for_status()
-            import ig_status
-            ok, msg = ig_status.parse(_r)
+            import ig_api, ig_status
+            if ig_api.available(i["sport"]):         # 3/12/2026: API oficial da Meta
+                try:
+                    ok, msg = True, ig_api.publish_reel(i["sport"], vid, i["caption"])
+                except ig_api.IGError as er:
+                    ok, msg = False, str(er)
+            else:
+                _r = requests.post(url, json={"video_url": vid, "caption": i["caption"], "id": i["id"], "account": i["sport"], "kind": "reel"}, timeout=120)
+                _r.raise_for_status()
+                ok, msg = ig_status.parse(_r)
             ig_status.record(i["sport"] + "-reels", i["id"], ok, msg)
             if ok is False:
                 i["ig_tries"] = int(i.get("ig_tries") or 0) + 1; i["ig_error"] = msg; changed = True

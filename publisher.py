@@ -117,9 +117,9 @@ def _user_tags(tag):
     pl, tn = tag if isinstance(tag, tuple) else (tag, "")
     out = []
     if pl:
-        out.append({"username": pl, "x": 0.5, "y": 0.45})
+        out.append({"username": pl.lstrip("@"), "x": 0.5, "y": 0.45})   # a API quer o nome sem "@"
     if tn:
-        out.append({"username": tn, "x": 0.5, "y": 0.12})
+        out.append({"username": tn.lstrip("@"), "x": 0.5, "y": 0.12})
     return json.dumps(out) if out else ""
 
 
@@ -245,7 +245,9 @@ def _send_graph_story(url):
 
 
 def _backend():
-    return os.environ.get("PUBLISH_BACKEND", "webhook")
+    """3/12/2026: com token da Meta (IG_ACCESS_TOKEN) publica pela API oficial; IG_BACKEND=make volta ao Make."""
+    import ig_api
+    return "graph" if ig_api.available("tennis") else os.environ.get("PUBLISH_BACKEND", "webhook")
 
 
 def _send_carousels():
@@ -271,7 +273,13 @@ def _send_carousels():
         body.update({f"image_{i}": u for i, u in enumerate(urls, 1)})
         try:
             if _backend() == "graph":
-                _send_graph_carousel(urls, c["caption"][:2200])
+                import ig_api, ig_status
+                try:
+                    mid = ig_api.publish_carousel("tennis", urls, c["caption"][:2200])
+                    ig_status.record("tennis", c["id"], True, mid)
+                except ig_api.IGError as er:
+                    ig_status.record("tennis", c["id"], False, str(er))
+                    raise
             else:
                 requests.post(url, json=body, timeout=30).raise_for_status()
         except Exception as ex:
@@ -311,7 +319,8 @@ def _send_stories():
             continue
         try:
             if _backend() == "graph":
-                _send_graph_story(f"{SITE_URL}/posts/{c['image']}")
+                import ig_api
+                ig_api.publish_story("tennis", image_url=f"{SITE_URL}/posts/{c['image']}")
             else:
                 requests.post(url, json={"id": c["id"], "image_url": f"{SITE_URL}/posts/{c['image']}"}, timeout=30).raise_for_status()
         except Exception as ex:
@@ -330,7 +339,7 @@ def send():
         print(f"{len(pending)} posts na fila, mas PUBLISH_AUTO não está a 1: nada enviado.")
         return
     _send_stories()
-    backend = os.environ.get("PUBLISH_BACKEND", "webhook")
+    backend = _backend()
     limit = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 36 * 3600))
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -424,8 +433,28 @@ def send():
         if not _image_ready(url):               # fica na fila e tenta na próxima execução
             return False
         try:
-            if backend == "graph":
-                _send_graph(url, _caption(e), _tag(e))
+            if backend == "graph":                 # 3/12/2026: API oficial (a resposta da Meta é a confirmação)
+                import ig_api, ig_status
+                try:
+                    tags = _user_tags(_tag(e)) or None
+                    try:
+                        mid = ig_api.publish_image("tennis", url, _caption(e), tags)
+                    except ig_api.IGError as er0:          # identificação recusada (perfil privado/errado): sai sem ela
+                        if not tags:
+                            raise
+                        print(f"Post {e.get('id')}: identificação recusada ({str(er0)[:80]}), publica sem ela.")
+                        mid = ig_api.publish_image("tennis", url, _caption(e), None)
+                    ig_status.record("tennis", e.get("id"), True, mid)
+                except ig_api.IGError as er:
+                    msg = str(er)
+                    ig_status.record("tennis", e.get("id"), False, msg)
+                    e["ig_tries"] = int(e.get("ig_tries") or 0) + 1
+                    e["ig_error"] = msg
+                    if e["ig_tries"] >= 3:
+                        e["sent"], e["skipped"] = True, "instagram: " + msg[:80]
+                    _save(posts)
+                    print(f"Post {e.get('id')}: o Instagram recusou ({msg[:120]}), tentativa {e['ig_tries']}/3.")
+                    return False
             else:
                 import ig_status
                 ok, msg = ig_status.parse(_send_webhook(os.environ["MAKE_WEBHOOK_URL"], url, _caption(e), e.get("id"), _tag(e)))
