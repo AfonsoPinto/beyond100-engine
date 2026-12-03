@@ -436,7 +436,14 @@ def send():
             if backend == "graph":                 # 3/12/2026: API oficial (a resposta da Meta é a confirmação)
                 import ig_api, ig_status
                 try:
-                    mid = ig_api.publish_image("tennis", url, _caption(e), _user_tags(_tag(e)) or None)
+                    tags = _user_tags(_tag(e)) or None
+                    try:
+                        mid = ig_api.publish_image("tennis", url, _caption(e), tags)
+                    except ig_api.IGError as er0:          # identificação recusada (perfil privado/errado): sai sem ela
+                        if not tags:
+                            raise
+                        print(f"Post {e.get('id')}: identificação recusada ({str(er0)[:80]}), publica sem ela.")
+                        mid = ig_api.publish_image("tennis", url, _caption(e), None)
                     ig_status.record("tennis", e.get("id"), True, mid)
                 except ig_api.IGError as er:
                     msg = str(er)
