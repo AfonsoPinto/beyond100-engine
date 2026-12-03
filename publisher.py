@@ -338,7 +338,13 @@ def _send_stories():
         try:
             if _backend() == "graph":
                 import ig_api
-                ig_api.publish_story("tennis", image_url=f"{SITE_URL}/posts/{c['image']}")
+                try:
+                    ig_api.publish_story("tennis", image_url=f"{SITE_URL}/posts/{c['image']}", user_tags=c.get("tags") or None)
+                except ig_api.IGError as ex:
+                    if not c.get("tags"):
+                        raise
+                    print(f"Story {c['id']}: marcações recusadas ({ex}), sai sem elas.")
+                    ig_api.publish_story("tennis", image_url=f"{SITE_URL}/posts/{c['image']}")
             else:
                 requests.post(url, json={"id": c["id"], "image_url": f"{SITE_URL}/posts/{c['image']}"}, timeout=30).raise_for_status()
         except Exception as ex:

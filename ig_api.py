@@ -9,6 +9,7 @@ IG_BACKEND=make volta a mandar tudo pelo Make (reserva, enquanto o Make não for
 Funções: available, publish_image, publish_carousel, publish_story, publish_reel, check.
 Todas devolvem o id da publicação ou levantam IGError com a mensagem da Meta (sem o token).
 """
+import json
 import os
 import time
 
@@ -110,9 +111,11 @@ def publish_carousel(account, image_urls, caption):
     return _publish(account, cid)
 
 
-def publish_story(account, image_url=None, video_url=None):
+def publish_story(account, image_url=None, video_url=None, user_tags=None):
     p = {"media_type": "STORIES"}
     p.update({"video_url": video_url} if video_url else {"image_url": image_url})
+    if user_tags:
+        p["user_tags"] = json.dumps(user_tags) if not isinstance(user_tags, str) else user_tags
     cid = _req("POST", f"{user_id(account)}/media", account, **p)["id"]
     return _publish(account, cid)
 
