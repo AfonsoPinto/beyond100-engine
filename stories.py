@@ -95,62 +95,61 @@ def _day_matches(results, day):
     return [r for _, r in out]
 
 
+def _clean(cr):
+    return (cr or "").replace("Photo: ", "").replace("Foto: ", "").strip()
+
+
+def _who(p):
+    """Jogador para os desenhos novos (stories_design): nome, ranking, perfil (só confirmado), foto livre e crédito."""
+    import result_card
+    fp, cr = photo_of(p["name"])
+    try:
+        h = result_card.handle_of(p["name"], p.get("bd"))
+    except Exception:
+        h = None
+    return {"name": p["name"], "rank": p.get("rank") or p.get("ranking"), "handle": h, "photo": fp, "credit": _clean(cr)}
+
+
+def _sets(r):
+    w = r["winner"]
+    a, b = (r["games"][0], r["games"][1]) if w == 1 else (r["games"][1], r["games"][0])
+    return list(zip(a, b))
+
+
+def _label(r):
+    tag = webapp.classify(r)[3]
+    t = webapp.base_tournament(r.get("tournament", ""))
+    return " · ".join(x for x in [f"{tag} · {t}" if tag and tag not in t else t, r.get("round") or ""] if x)
+
+
+def _day_label(day):
+    return time.strftime("%b %d", time.strptime(day, "%Y-%m-%d")).replace(" 0", " ").upper()
+
+
 def story_champion(r):
+    """Devolve (imagem, tags)."""
+    import stories_design as sd
+    sd.use("tennis")
     w = r["winner"]
     win, los = r["p%d" % w], r["p%d" % (3 - w)]
-    fp, credit = photo_of(win["name"])
-    base, has = pc._photo_or_monogram((W, H), {"name": win["name"], "photo": fp}, centering=(0.5, 0.25))
-    if has:
-        img = pc._overlay(base, 0, 520, 150, 0)
-        img = pc._overlay(img, 1000, H, 0, 235)
-    else:
-        img = _bg()
-        pc._court(img.resize((W, 1350)))  # textura discreta
-        base_d = ImageDraw.Draw(img)
-        base_d.text((W / 2, 760), pc.initials(win["name"]), font=pc.font(SERIF_B, 520), fill=(30, 92, 73), anchor="mm")
-    img = img.convert("RGB")
-    _logo(img, 150)
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle([W / 2 - 170, 260, W / 2 + 170, 328], radius=34, fill=VOLT)
-    d.text((W / 2, 294), "CHAMPION", font=pc.font(SANS_B, 34), fill=GREEN, anchor="mm")
-    d.text((W / 2, 1290), win["name"], font=pc.fit(d, win["name"], SERIF_B, 96, 960), fill=CREAM, anchor="mm")
-    t = webapp.base_tournament(r.get("tournament", ""))
-    d.text((W / 2, 1390), t.upper()[:44], font=pc.fit(d, t.upper()[:44], SANS_B, 38, 960), fill=VOLT, anchor="mm")
-    d.text((W / 2, 1480), _score(r), font=pc.font(SERIF_B, 78), fill=CREAM, anchor="mm")
-    d.text((W / 2, 1560), f"def. {los['name']}", font=pc.fit(d, "def. " + los["name"], SERIF_I, 44, 960), fill=SOFT, anchor="mm")
-    d.text((W / 2, 1700), "@beyond100.tennis", font=pc.font(SANS_B, 34), fill=CREAM, anchor="mm")
-    if credit and has:
-        d.text((40, 1870), credit[:80], font=pc.font(SANS_B, 20), fill=SOFT, anchor="lm")
-    return img
+    c = _who(win)
+    c.update(opp=los["name"], opp_rank=los.get("rank"), sets=_sets(r), level=webapp.classify(r)[3],
+             tournament=webapp.base_tournament(r.get("tournament", "")), date=_day_label(r["date"]))
+    return sd.champion(c)
 
 
 def story_results(day, rows):
-    img = _bg()
-    _logo(img, 150)
-    d = ImageDraw.Draw(img)
-    d.text((W / 2, 300), "TODAY'S RESULTS", font=pc.font(SERIF_B, 76), fill=CREAM, anchor="mm")
-    d.text((W / 2, 372), time.strftime("%b %d", time.strptime(day, "%Y-%m-%d")).replace(" 0", " ").upper(),
-           font=pc.font(SANS_B, 34), fill=VOLT, anchor="mm")
-    y = 460
-    for r in rows[:5]:
+    """Devolve (imagem, tags). rows: os jogos do dia já ordenados (o 1.º é o destaque)."""
+    import stories_design as sd
+    sd.use("tennis")
+    out = []
+    for r in rows[:4]:
         w = r["winner"]
-        win, los = r["p%d" % w], r["p%d" % (3 - w)]
-        d.rounded_rectangle([60, y, W - 60, y + 200], radius=34, fill=DEEP, outline=EDGE, width=2)
-        fp, _ = photo_of(win["name"])
-        av, _has = pc._photo_or_monogram((150, 150), {"name": win["name"], "photo": fp}, centering=(0.5, 0.25))
-        mask = Image.new("L", (150, 150), 0)
-        ImageDraw.Draw(mask).ellipse([0, 0, 149, 149], fill=255)
-        img.paste(av, (90, y + 25), mask)
-        tag = webapp.classify(r)[3]
-        t = webapp.base_tournament(r.get("tournament", ""))
-        d.text((270, y + 42), (f"{tag} · {t}" if tag and tag not in t else t).upper()[:38], font=pc.font(SANS_B, 22), fill=VOLT, anchor="lm")
-        d.text((270, y + 96), win["name"], font=pc.fit(d, win["name"], SERIF_B, 44, 460), fill=CREAM, anchor="lm")
-        d.text((270, y + 150), f"d. {los['name']}", font=pc.fit(d, "d. " + los["name"], SERIF_I, 28, 460), fill=SOFT, anchor="lm")
-        sc = _score(r)
-        d.text((W - 90, y + 100), sc, font=pc.fit(d, sc, SERIF_B, 40, 260), fill=VOLT, anchor="rm")
-        y += 228
-    d.text((W / 2, 1700), "@beyond100.tennis", font=pc.font(SANS_B, 34), fill=CREAM, anchor="mm")
-    return img
+        x = _who(r["p%d" % w])
+        los = r["p%d" % (3 - w)]
+        x.update(opp=los["name"], opp_rank=los.get("rank"), sets=_sets(r), label=_label(r))
+        out.append(x)
+    return sd.results(_day_label(day), out)
 
 
 def _watch_list(day):
@@ -171,46 +170,20 @@ def _watch_list(day):
         sc += 1 if photo_of(a)[0] and photo_of(b)[0] else 0
         out.append((sc, x, ra, rb))
     out.sort(key=lambda z: (-z[0], z[1].get("t") or ""))
-    return out[:4]
+    return out[:3]
 
 
 def story_watch(day, rows):
-    img = _bg()
-    _logo(img, 150)
-    d = ImageDraw.Draw(img)
-    d.text((W / 2, 300), "MATCHES TO WATCH", font=pc.font(SERIF_B, 74), fill=CREAM, anchor="mm")
-    d.text((W / 2, 372), "TODAY · " + time.strftime("%b %d", time.strptime(day, "%Y-%m-%d")).replace(" 0", " ").upper(),
-           font=pc.font(SANS_B, 34), fill=VOLT, anchor="mm")
-    y = 450
-    credits = []
-    for _, x, ra, rb in sorted(rows, key=lambda z: z[1].get("t") or ""):
-        d.rounded_rectangle([60, y, W - 60, y + 270], radius=34, fill=DEEP, outline=EDGE, width=2)
+    """Devolve (imagem, tags). rows = [(pontos, jogo, rank1, rank2)] de _watch_list (máx. 3, por hora)."""
+    import stories_design as sd
+    sd.use("tennis")
+    ms = []
+    for _, x, ra, rb in sorted(rows, key=lambda z: z[1].get("t") or "")[:3]:
+        a, b = _who(x["p1"]), _who(x["p2"])
+        a["rank"], b["rank"] = ra, rb
         t = x.get("t") or ""
-        d.text((100, y + 46), f"{t[11:16]} UTC" if len(t) >= 16 else "TBC", font=pc.font(SANS_B, 30), fill=VOLT, anchor="lm")
-        head = " · ".join(v for v in [x.get("tp") or "", x.get("round") or ""] if v).upper()[:40]
-        d.text((W - 100, y + 46), head, font=pc.fit(d, head, SANS_B, 24, 600), fill=SOFT, anchor="rm")
-        for i, (p, rk) in enumerate(((x["p1"], ra), (x["p2"], rb))):
-            yy = y + 120 + i * 96
-            fp, cr = photo_of(p["name"])
-            if fp and cr:
-                credits.append(cr.replace("Photo: ", "").replace("Foto: ", ""))
-            av, _h = pc._photo_or_monogram((80, 80), {"name": p["name"], "photo": fp}, centering=(0.5, 0.25))
-            mask = Image.new("L", (80, 80), 0)
-            ImageDraw.Draw(mask).ellipse([0, 0, 79, 79], fill=255)
-            img.paste(av, (100, yy - 40), mask)
-            d.text((205, yy), p["name"], font=pc.fit(d, p["name"], SERIF_B, 44, 600), fill=CREAM, anchor="lm")
-            if isinstance(rk, int) and rk > 0:
-                d.text((W - 100, yy), f"#{rk}", font=pc.font(SERIF_B, 40), fill=VOLT if rk <= 100 else SOFT, anchor="rm")
-        y += 300
-    d.text((W / 2, 1700), "Live scores: beyond100tennis.com", font=pc.font(SANS_B, 32), fill=CREAM, anchor="mm")
-    d.text((W / 2, 1756), "@beyond100.tennis", font=pc.font(SANS_B, 30), fill=SOFT, anchor="mm")
-    if credits:
-        cr = "Photos: " + " · ".join(dict.fromkeys(credits))
-        y0 = 1820
-        for line in [cr[i:i + 110] for i in range(0, min(len(cr), 330), 110)]:
-            d.text((W / 2, y0), line, font=pc.font(SANS_B, 16), fill=SOFT, anchor="mm")
-            y0 += 22
-    return img
+        ms.append({"time": t[11:16] if len(t) >= 16 else None, "label": " · ".join(v for v in [x.get("tp"), x.get("round")] if v), "a": a, "b": b})
+    return sd.watch(_day_label(day), ms)
 
 
 def run_morning(out_dir="out", force=False):
@@ -229,12 +202,12 @@ def run_morning(out_dir="out", force=False):
         return []
     os.makedirs("posts", exist_ok=True)
     os.makedirs(os.path.join(out_dir, "stories"), exist_ok=True)
-    img = story_watch(day, rows)
+    img, tags = story_watch(day, rows)
     name = f"story-{sid}.jpg"
-    img.convert("RGB").save(os.path.join("posts", name), quality=92)
+    img.save(os.path.join("posts", name), quality=92)
     img.save(os.path.join(out_dir, "stories", f"story-{sid}.png"))
     first = min((x.get("t") or "") for _, x, _a, _b in rows)
-    ent = {"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", now)}
+    ent = {"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", now), "tags": tags}
     if len(first) >= 16:
         ent["expires"] = first[:16].replace("T", " ")                  # depois do 1.º jogo da lista já não faz sentido
     queue = [s for s in queue if s["id"] != sid] + [ent]
@@ -257,11 +230,12 @@ def run(out_dir="out", force=False):
     os.makedirs(os.path.join(out_dir, "stories"), exist_ok=True)
     made = []
 
-    def add(sid, img):
+    def add(sid, made_):
+        img, tags = made_
         name = f"story-{sid}.jpg"
-        img.convert("RGB").save(os.path.join("posts", name), quality=92)
+        img.save(os.path.join("posts", name), quality=92)
         img.save(os.path.join(out_dir, "stories", f"story-{sid}.png"))
-        queue.append({"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", now)})
+        queue.append({"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", now), "tags": tags})
         made.append(name)
 
     finals = [r for r in _day_matches(results, day) if (r.get("round") or "").strip().lower() in ("final", "finals")]
