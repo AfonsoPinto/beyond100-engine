@@ -9,6 +9,7 @@ Duas maneiras de publicar (escolhe-se com PUBLISH_BACKEND):
 
 Segurança: sem PUBLISH_AUTO=1 não se envia nada; os posts ficam na fila (posts.json) e nos "Artifacts".
 """
+import calendar
 import json
 import os
 import shutil
@@ -306,7 +307,24 @@ def _send_stories():
     if stale:
         with open(STORIES_FILE, "w", encoding="utf-8") as f:
             json.dump(queue, f, ensure_ascii=False, indent=2)
+    nowm = time.strftime("%Y-%m-%d %H:%M", time.gmtime())
+    late = [c for c in queue if not c.get("sent") and c.get("expires") and c["expires"] <= nowm]
+    for c in late:                               # ex.: "jogos a seguir hoje" depois de o 1.º jogo já ter começado
+        c["sent"], c["skipped"] = True, "late"
+        print(f"Story {c['id']}: já desatualizada, não sai.")
+    if late:
+        with open(STORIES_FILE, "w", encoding="utf-8") as f:
+            json.dump(queue, f, ensure_ascii=False, indent=2)
     pending = [c for c in queue if not c.get("sent")]
+    sent_today = sorted(c.get("sent_at") or "" for c in queue if c.get("sent") and not c.get("skipped") and (c.get("sent_at") or "")[:10] == today)
+    max_day = int(os.environ.get("STORY_MAX_PER_DAY") or "3")
+    gap_h = float(os.environ.get("STORY_GAP_H") or "3")
+    if pending and len(sent_today) >= max_day:
+        print(f"Stories: já saíram {len(sent_today)} hoje (máx. {max_day}), as restantes esperam.")
+        return
+    if pending and sent_today and time.time() - calendar.timegm(time.strptime(sent_today[-1], "%Y-%m-%d %H:%M")) < gap_h * 3600:
+        print(f"Stories: a última saiu às {sent_today[-1][11:]} UTC, espera {gap_h:g} h entre stories.")
+        return
     url = os.environ.get("MAKE_WEBHOOK_STORY_URL")
     if not pending:
         return
@@ -314,7 +332,7 @@ def _send_stories():
         print(f"{len(pending)} stories na fila, mas falta MAKE_WEBHOOK_STORY_URL: nada enviado.")
         return
     import requests
-    for c in pending[:3]:                       # no máximo 3 por execução
+    for c in pending[:1]:                       # uma de cada vez (intervalo entre stories)
         if not _image_ready(f"{SITE_URL}/posts/{c['image']}", 60):
             continue
         try:

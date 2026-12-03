@@ -4,7 +4,7 @@
   python stories.py out --force  -> gera já (teste)
 
 Usa só results.json (dados públicos) e fotos com licença livre/tuas em photos/. Fila: stories.json.
-O publisher.py envia-os (se PUBLISH_AUTO=1 e MAKE_WEBHOOK_STORY_URL definido).
+O publisher.py envia-os (máx. STORY_MAX_PER_DAY por dia, com STORY_GAP_H horas de intervalo).
 """
 import json
 import os
@@ -193,7 +193,7 @@ def story_watch(day, rows):
             yy = y + 120 + i * 96
             fp, cr = photo_of(p["name"])
             if fp and cr:
-                credits.append(cr.replace("Photo: ", ""))
+                credits.append(cr.replace("Photo: ", "").replace("Foto: ", ""))
             av, _h = pc._photo_or_monogram((80, 80), {"name": p["name"], "photo": fp}, centering=(0.5, 0.25))
             mask = Image.new("L", (80, 80), 0)
             ImageDraw.Draw(mask).ellipse([0, 0, 79, 79], fill=255)
@@ -233,7 +233,11 @@ def run_morning(out_dir="out", force=False):
     name = f"story-{sid}.jpg"
     img.convert("RGB").save(os.path.join("posts", name), quality=92)
     img.save(os.path.join(out_dir, "stories", f"story-{sid}.png"))
-    queue = [s for s in queue if s["id"] != sid] + [{"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", now)}]
+    first = min((x.get("t") or "") for _, x, _a, _b in rows)
+    ent = {"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", now)}
+    if len(first) >= 16:
+        ent["expires"] = first[:16].replace("T", " ")                  # depois do 1.º jogo da lista já não faz sentido
+    queue = [s for s in queue if s["id"] != sid] + [ent]
     with open(STORIES_FILE, "w", encoding="utf-8") as f:
         json.dump(queue[-40:], f, ensure_ascii=False, indent=2)
     print("Story da manhã: na fila.")
