@@ -1,0 +1,14 @@
+name: test story tags
+on:
+  push:
+    branches: [test/story-tags]
+    paths: [_t/story_tags.py, .github/workflows/test_story_tags.yml]
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests
+      - run: python _t/story_tags.py
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
