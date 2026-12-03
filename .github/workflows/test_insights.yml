@@ -24,3 +24,4 @@ jobs:
           print("Permissões:", sorted(p["permission"] for p in r.json().get("data", []) if p.get("status") == "granted") if r.ok else (r.status_code, r.text[:150]))
           PY
           python ig_insights.py
+# repetir 1796299199
