@@ -278,7 +278,7 @@ def weekly_report(force=False):
     now = dt.datetime.now(dt.timezone.utc)
     week = now.strftime("%G-W%V")
     rep = _load(REPORT, {})
-    redo = rep.get("week") == week and rep.get("v") != 2          # 1/12/2026: refaz o relatório desta semana com o histórico
+    redo = rep.get("week") == week and rep.get("v") != 3          # 1/12/2026: refaz o relatório desta semana com o histórico
     if not force and not redo and (now.weekday() != 0 or now.hour < 9 or rep.get("week") == week):
         return 0
     g = _load("gsc.json", {})
@@ -310,7 +310,7 @@ def weekly_report(force=False):
     txt = _ask(sysmsg, data, "weekly-report", 900, priority="high")
     if not txt:
         return 1
-    rep = {"week": week, "ts": time.time(), "text": txt.strip()[:2500], "v": 2}
+    rep = {"week": week, "ts": time.time(), "text": txt.strip()[:2500], "v": 3}
     _save(REPORT, rep)
     print("IA: relatório semanal escrito.")
     return 1
