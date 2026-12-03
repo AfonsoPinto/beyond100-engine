@@ -289,7 +289,7 @@ def _reel_story(i, vid):
         try:
             ig_api.publish_story(i["sport"], video_url=vid, user_tags=tags)
         except ig_api.IGError as er:
-            if not tags:
+            if not tags or "fetch" in str(er).lower():
                 raise
             print(f"reels: story de {i['id']} sem marcações ({er})")
             ig_api.publish_story(i["sport"], video_url=vid)

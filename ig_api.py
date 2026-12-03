@@ -120,9 +120,10 @@ def publish_story(account, image_url=None, video_url=None, user_tags=None):
     return _publish(account, cid)
 
 
-def publish_reel(account, video_url, caption, share_to_feed=True):
+def publish_reel(account, video_url, caption, share_to_feed=True, thumb_offset_ms=1500):
+    """thumb_offset_ms: frame da capa. Sem ele a API usa o 1.º frame, que nos nossos Reels é preto (fade-in)."""
     cid = _req("POST", f"{user_id(account)}/media", account, media_type="REELS", video_url=video_url, caption=caption or "",
-               share_to_feed="true" if share_to_feed else "false")["id"]
+               share_to_feed="true" if share_to_feed else "false", thumb_offset=str(int(thumb_offset_ms)))["id"]
     return _publish(account, cid)
 
 
