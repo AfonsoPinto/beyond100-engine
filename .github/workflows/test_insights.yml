@@ -2,7 +2,7 @@ name: Test insights (temporário)
 on:
   push:
     branches: [ig/insights]
-    paths: [".github/workflows/test_insights.yml"]
+    paths: [".github/workflows/test_insights.yml", "ig_insights.py"]
 permissions:
   contents: read
 jobs:

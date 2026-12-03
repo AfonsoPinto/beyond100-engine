@@ -27,10 +27,16 @@ def _get(url, **params):
 
 
 def main():
-    if not (os.environ.get("IG_USER_ID") and os.environ.get("IG_ACCESS_TOKEN")):
-        print("Sem IG_USER_ID/IG_ACCESS_TOKEN: nada a fazer.")
+    if not os.environ.get("IG_ACCESS_TOKEN"):
+        print("Sem IG_ACCESS_TOKEN: nada a fazer.")
         return 0
     base = f"https://{HOST}/{VER}"
+    if not os.environ.get("IG_USER_ID"):                       # sem o segredo: pergunta à própria API de quem é o token
+        me = _get(f"{base}/me", fields="user_id,username")
+        os.environ["IG_USER_ID"] = str(me.get("user_id") or me.get("id") or "")
+        print("Conta:", me.get("username"))
+        if not os.environ["IG_USER_ID"]:
+            return 0
     since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=60)
     url, items = f"{base}/{os.environ['IG_USER_ID']}/media", []
     params = {"fields": "id,timestamp,media_type,media_product_type,permalink", "limit": 50}
