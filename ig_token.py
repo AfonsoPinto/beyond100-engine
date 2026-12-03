@@ -66,4 +66,17 @@ if __name__ == "__main__":
     if not TOK:                      # a publicação vai pelo Make (PUBLISH_BACKEND=webhook): sem token próprio, não há nada a renovar
         print("IG_ACCESS_TOKEN não está definido: a publicação usa o Make, nada a renovar.")
         sys.exit(0)
-    sys.exit({"check": check, "refresh": refresh}.get(sys.argv[1] if len(sys.argv) > 1 else "check", check)())
+    # 3/12/2026: os tokens passaram a ser de utilizador do sistema (não expiram, nada a renovar). Verifica as duas contas
+    # todos os dias sem publicar nada; se algum deixar de funcionar, o workflow falha e a Guarda avisa.
+    import ig_api
+    bad = 0
+    for acc in ("tennis", "padel"):
+        if not ig_api._tok(acc):
+            print(f"{acc}: sem token (publica pelo Make).")
+            continue
+        ok, msg = ig_api.check(acc)
+        print(f"{acc}: {'OK' if ok else 'FALHOU'} {msg}")
+        if not ok:
+            print(f"::error::O token do Instagram ({acc}) deixou de funcionar: {msg}")
+            bad += 1
+    sys.exit(1 if bad else 0)
