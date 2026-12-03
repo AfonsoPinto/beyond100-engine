@@ -74,6 +74,7 @@ def handles_from(account, source, names):
     uid = ig_api.user_id(account)
     d = ig_api._req("GET", uid, account, fields=f"business_discovery.username({source}){{media.limit(80){{caption}}}}")
     caps = [m.get("caption") or "" for m in ((d.get("business_discovery") or {}).get("media") or {}).get("data") or []]
+    print(f"Perfis ({source}): {len(caps)} legendas lidas.")
     by_last = {}
     for nm in names:
         parts = _n(nm).split()
