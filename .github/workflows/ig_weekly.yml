@@ -27,4 +27,4 @@ jobs:
           IG_ACCESS_TOKEN_PADEL: ${{ secrets.IG_ACCESS_TOKEN_PADEL }}
         run: python ig_weekly.py
       - name: Save
-        run: bash _engine/save_state.sh "Instagram semanal" ig_insights.json handles.json
+        run: bash _engine/save_state.sh "Instagram semanal" ig_insights.json handles.json padel/data/handles.json

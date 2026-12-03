@@ -7,6 +7,7 @@
 """
 import datetime as dt
 import json
+import os
 import re
 import statistics
 import sys
@@ -16,7 +17,8 @@ import ig_api
 
 INSIGHTS = "ig_insights.json"
 HANDLES = "handles.json"
-SOURCES = {"tennis": ["atpchallenger"]}
+SOURCES = {"tennis": ["atpchallenger"], "padel": ["premierpadel"]}
+PADEL_HANDLES = "padel/data/handles.json"
 SKIP = re.compile(r"open|challenger|tennis|tenis|tour|federa|fed|cup|atp|wta|itf|usta|club|official_?$|^_|tv$|sport", re.I)
 
 
@@ -69,25 +71,27 @@ def insights(account):
     return rows
 
 
-def handles_from(account, source, names):
-    """Legendas recentes da conta oficial -> {nome nos nossos dados: @perfil}. Só quando o @ contém o apelido do jogador citado."""
+def handles_from(account, source, names, skip=None):
+    """Legendas recentes da conta oficial -> {nome nos nossos dados: @perfil}. Só quando o @ contém o apelido do jogador citado.
+    names: lista de nomes (apelido = última palavra) ou {nome: apelido} (padel: o apelido curto da API)."""
     uid = ig_api.user_id(account)
     d = ig_api._req("GET", uid, account, fields=f"business_discovery.username({source}){{media.limit(80){{caption}}}}")
     caps = [m.get("caption") or "" for m in ((d.get("business_discovery") or {}).get("media") or {}).get("data") or []]
     print(f"Perfis ({source}): {len(caps)} legendas lidas.")
     by_last = {}
-    for nm in names:
-        parts = _n(nm).split()
-        if parts and len(parts[-1]) >= 4:
-            by_last.setdefault(parts[-1], set()).add(nm)
+    pairs = names.items() if isinstance(names, dict) else ((nm, (_n(nm).split() or [""])[-1]) for nm in names)
+    for nm, last in pairs:
+        last = _n(last).replace(" ", "")
+        if len(last) >= 4:
+            by_last.setdefault(last, set()).add(nm)
     found = {}
     for c in caps:
         for h in set(re.findall(r"@([A-Za-z0-9._]{2,30})", c)):
-            if SKIP.search(h):
+            if SKIP.search(h) or (skip and skip.search(h)):
                 continue
             hn = _n(h.replace(".", " ").replace("_", " ")).replace(" ", "")
             cands = {nm for last, ns in by_last.items() if last in hn and last in _n(c).replace(" ", "") for nm in ns}
-            cands = {nm for nm in cands if _n(nm) in _n(c) or _n(nm).split()[-1] in _n(c)}
+            cands = {nm for nm in cands if _n(nm) in _n(c) or _n(nm).split()[-1] in _n(c) or isinstance(names, dict)}
             if len(cands) == 1:
                 found[cands.pop()] = "@" + h
     return found
@@ -122,6 +126,23 @@ def main():
             h.update(new)
             json.dump(h, open(HANDLES, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         print(f"Perfis de jogadores: {len(new)} novos ({', '.join(sorted(new)[:8])}{'…' if len(new) > 8 else ''}).")
+    tok = "padel" if ig_api._tok("padel") else ("tennis" if ig_api._tok("tennis") else None)
+    if tok and os.path.exists(os.path.dirname(PADEL_HANDLES)):
+        pl = _load("padel/data/players.json", {})
+        names = {p["name"]: p.get("short_name") or p["name"].split()[-1] for p in pl.values() if isinstance(p, dict) and p.get("name")}
+        h = _load(PADEL_HANDLES, {"_como_usar": "Nome do jogador de padel (como na API) -> perfil de Instagram. Só perfis confirmados.",
+                                  "_fonte": "Legendas da conta oficial @premierpadel (nome + o @ que a conta usa)."})
+        known = {_n(k) for k in h if not k.startswith("_")}
+        new = {}
+        for src in SOURCES["padel"]:
+            try:
+                new.update({k: v for k, v in handles_from(tok, src, names, re.compile(r"padel|premier|fip|world|redbull|qatar", re.I)).items()
+                            if _n(k) not in known})
+            except ig_api.IGError as e:
+                print(f"Perfis ({src}): falhou ({e})")
+        h.update(new)
+        json.dump(h, open(PADEL_HANDLES, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print(f"Perfis de padel: {len(new)} novos ({', '.join(sorted(new)[:8])}{'…' if len(new) > 8 else ''}).")
     return 0
 
 
