@@ -1,0 +1,51 @@
+name: Test API (temporário)
+on:
+  push:
+    branches: [ig/api]
+    paths: [".github/workflows/test_api.yml"]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests
+      - name: Ensaio sem publicar (cria os contentores e NÃO chama media_publish)
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_ACCESS_TOKEN_PADEL: ${{ secrets.IG_ACCESS_TOKEN_PADEL }}
+        run: |
+          python - <<'PY'
+          import json, requests, ig_api
+          # imagens e vídeo que já estão no nosso site (nada novo é publicado)
+          imgs = sorted(n["name"] for n in requests.get("https://api.github.com/repos/AfonsoPinto/beyond100-engine/contents/").json()[:0]) or []
+          site = "https://beyond100tennis.com"
+          def first(path, ext):
+              import re
+              html = requests.get(f"{site}/{path}", timeout=30).text
+              return None
+          tests = []
+          def run(name, acc, fn):
+              try:
+                  cid = fn()
+                  ig_api._wait(acc, cid)
+                  print(f"OK   {acc:6s} {name}: contentor pronto (não publicado)")
+              except Exception as e:
+                  print(f"FALHA {acc:6s} {name}: {e}")
+          uid = {a: ig_api.user_id(a) for a in ("tennis", "padel")}
+          img = "https://beyond100tennis.com/og.jpg"
+          r = requests.head(img, timeout=20); print("imagem de teste:", r.status_code, r.headers.get("content-type"))
+          run("foto + legenda + identificação", "tennis", lambda: ig_api._req("POST", f"{uid['tennis']}/media", "tennis", image_url=img,
+              caption="teste (não publicado)", user_tags=json.dumps([{"username": "femeligeni", "x": 0.5, "y": 0.45}]))["id"])
+          run("foto", "padel", lambda: ig_api._req("POST", f"{uid['padel']}/media", "padel", image_url=img, caption="teste")["id"])
+          run("história", "tennis", lambda: ig_api._req("POST", f"{uid['tennis']}/media", "tennis", image_url=img, media_type="STORIES")["id"])
+          def car():
+              k = [ig_api._req("POST", f"{uid['tennis']}/media", "tennis", image_url=img, is_carousel_item="true")["id"] for _ in range(2)]
+              for x in k: ig_api._wait("tennis", x)
+              return ig_api._req("POST", f"{uid['tennis']}/media", "tennis", media_type="CAROUSEL", children=",".join(k), caption="teste")["id"]
+          run("carrossel", "tennis", car)
+          vids = [l for l in requests.get("https://raw.githubusercontent.com/AfonsoPinto/beyond100-engine/main/README.md", timeout=20).text.split() if False]
+          PY
