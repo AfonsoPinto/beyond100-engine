@@ -5,7 +5,7 @@
 const OWNER = "AfonsoPinto", REPO = "beyond100-engine", GAP_MIN = 12;
 // Horários (UTC) que antes eram "schedule" no GitHub: num repositório público o GitHub desliga-os após 60 dias sem commits,
 // por isso quem os dispara é o Worker (chama isto a cada 5 min). [dia da semana (0=domingo, -1=todos), hora, minuto, workflow]
-const SCHEDULE = [[1, 4, 15, "padel_photo_scan.yml"], [1, 5, 15, "categorias.yml"], [1, 5, 40, "gsc.yml"], [-1, 6, 25, "ig_token.yml"],
+const SCHEDULE = [[1, 4, 15, "padel_photo_scan.yml"], [1, 5, 15, "categorias.yml"], [1, 5, 40, "gsc.yml"], [1, 5, 50, "ig_weekly.yml"], [-1, 6, 25, "ig_token.yml"],
   [-1, 9, 45, "watchdog.yml"], [-1, 13, 45, "watchdog.yml"], [-1, 17, 45, "watchdog.yml"], [-1, 21, 45, "watchdog.yml"],
   // 26/11/2026: a Guarda (repositório de dados) de hora a hora (hora -1 = todas): o horário do GitHub saltou 12 h seguidas; o dele fica de reserva
   [-1, -1, 30, "guard.yml", "beyond100"]];

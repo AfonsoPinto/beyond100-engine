@@ -1,0 +1,128 @@
+"""Tarefa semanal do Instagram pela API oficial da Meta (3/12/2026). Sem Claude, sem browser.
+
+1) Estatísticas de cada publicação dos últimos 60 dias das duas contas -> ig_insights.json
+   (hora em Lisboa, tipo, visualizações, alcance, interações, guardados, partilhas) e um resumo por hora no registo.
+2) Perfis de Instagram dos jogadores: lê as legendas recentes das contas oficiais (business discovery) e junta a
+   handles.json os pares "nome do jogador -> @perfil" que batem certo com os nossos resultados (nunca altera os que lá estão).
+"""
+import datetime as dt
+import json
+import re
+import statistics
+import sys
+import unicodedata
+
+import ig_api
+
+INSIGHTS = "ig_insights.json"
+HANDLES = "handles.json"
+SOURCES = {"tennis": ["atpchallenger"]}
+SKIP = re.compile(r"open|challenger|tennis|tenis|tour|federa|fed|cup|atp|wta|itf|usta|club|official_?$|^_|tv$|sport", re.I)
+
+
+def _load(p, d):
+    try:
+        return json.load(open(p, encoding="utf-8"))
+    except (OSError, ValueError):
+        return d
+
+
+def _n(s):
+    return re.sub(r"[^a-z ]", "", unicodedata.normalize("NFD", s or "").encode("ascii", "ignore").decode().lower()).strip()
+
+
+def insights(account):
+    uid = ig_api.user_id(account)
+    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=60)
+    rows, after = [], None
+    from zoneinfo import ZoneInfo
+    lis = ZoneInfo("Europe/Lisbon")
+    while len(rows) < 300:
+        p = {"fields": "id,timestamp,media_type,media_product_type,permalink", "limit": 50}
+        if after:
+            p["after"] = after
+        d = ig_api._req("GET", f"{uid}/media", account, **p)
+        stop = False
+        for m in d.get("data") or []:
+            ts = dt.datetime.fromisoformat(m["timestamp"].replace("+0000", "+00:00"))
+            if ts < since:
+                stop = True
+                break
+            try:
+                ins = ig_api._req("GET", f"{m['id']}/insights", account, metric="views,reach,total_interactions,saved,shares")
+                val = {x["name"]: (x.get("values") or [{}])[0].get("value") for x in ins.get("data") or []}
+            except ig_api.IGError:
+                val = {}
+            t = ts.astimezone(lis)
+            rows.append({"id": m["id"], "when": t.strftime("%Y-%m-%d %H:%M"), "hour": t.hour, "weekday": t.strftime("%a"),
+                         "type": m.get("media_product_type") or m.get("media_type"), "permalink": m.get("permalink"), **val})
+        after = (d.get("paging") or {}).get("cursors", {}).get("after")
+        if stop or not after or not (d.get("paging") or {}).get("next"):
+            break
+    by = {}
+    for r in rows:
+        if isinstance(r.get("views"), (int, float)):
+            by.setdefault(r["hour"], []).append(r["views"])
+    print(f"Instagram {account}: {len(rows)} publicações (60 dias).")
+    for h in sorted(by):
+        print(f"  {h:02d}h: {len(by[h]):3d} posts · visualizações mediana {statistics.median(by[h]):.0f}")
+    return rows
+
+
+def handles_from(account, source, names):
+    """Legendas recentes da conta oficial -> {nome nos nossos dados: @perfil}. Só quando o @ contém o apelido do jogador citado."""
+    uid = ig_api.user_id(account)
+    d = ig_api._req("GET", uid, account, fields=f"business_discovery.username({source}){{media.limit(80){{caption}}}}")
+    caps = [m.get("caption") or "" for m in ((d.get("business_discovery") or {}).get("media") or {}).get("data") or []]
+    by_last = {}
+    for nm in names:
+        parts = _n(nm).split()
+        if parts and len(parts[-1]) >= 4:
+            by_last.setdefault(parts[-1], set()).add(nm)
+    found = {}
+    for c in caps:
+        for h in set(re.findall(r"@([A-Za-z0-9._]{2,30})", c)):
+            if SKIP.search(h):
+                continue
+            hn = _n(h.replace(".", " ").replace("_", " ")).replace(" ", "")
+            cands = {nm for last, ns in by_last.items() if last in hn and last in _n(c).replace(" ", "") for nm in ns}
+            cands = {nm for nm in cands if _n(nm) in _n(c) or _n(nm).split()[-1] in _n(c)}
+            if len(cands) == 1:
+                found[cands.pop()] = "@" + h
+    return found
+
+
+def main():
+    out = _load(INSIGHTS, {})
+    for acc in ("tennis", "padel"):
+        if not ig_api._tok(acc):
+            continue
+        try:
+            out[acc] = insights(acc)
+        except ig_api.IGError as e:
+            print(f"Instagram {acc}: estatísticas falharam ({e})")
+    out["updated"] = dt.datetime.now(dt.timezone.utc).isoformat()[:16]
+    json.dump(out, open(INSIGHTS, "w", encoding="utf-8"), indent=1)
+
+    if ig_api._tok("tennis"):
+        names = set()
+        for r in _load("results.json", []):
+            for k in ("p1", "p2"):
+                names.add((r.get(k) or {}).get("name") or "")
+        h = _load(HANDLES, {})
+        known = {_n(k) for k in h if not k.startswith("_")}
+        new = {}
+        for src in SOURCES["tennis"]:
+            try:
+                new.update({k: v for k, v in handles_from("tennis", src, names - {""}).items() if _n(k) not in known})
+            except ig_api.IGError as e:
+                print(f"Perfis ({src}): falhou ({e})")
+        if new:
+            h.update(new)
+            json.dump(h, open(HANDLES, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print(f"Perfis de jogadores: {len(new)} novos ({', '.join(sorted(new)[:8])}{'…' if len(new) > 8 else ''}).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
