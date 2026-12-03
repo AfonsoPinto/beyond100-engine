@@ -221,9 +221,10 @@ jobs:
           if [ "${REELS_AUTO:-0}" = "1" ]; then python -m reels.make publish || echo "reels: envio falhou (ignorado)"; else echo "reels: publicação em pausa"; fi
           python publisher.py send
           python -m padel.posts send || echo "padel: envio falhou (ignorado)"
+          python ig_comments.py || echo "comentários: leitura falhou (ignorado)"
       - name: Save sent flags
         run: |
-          bash _engine/save_state.sh "Update posts" posts.json carousels.json stories.json spend.json llm_usage.json ig_status.json padel/data/posts.json reels.json
+          bash _engine/save_state.sh "Update posts" posts.json carousels.json stories.json spend.json llm_usage.json ig_status.json ig_comments.json padel/data/posts.json reels.json
       - name: Credit check (estimated Anthropic balance)
         env:
           ANTHROPIC_CREDIT_USD: ${{ vars.ANTHROPIC_CREDIT_USD }}

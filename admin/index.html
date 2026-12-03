@@ -378,8 +378,10 @@ async function estado(){
   const igs=(await readFile("ig_status.json").catch(()=>({data:null}))).data||{};   // 25/11/2026: estado do Instagram (resposta da Make)
   const igRow=(k,lab)=>{const a=igs[k]||{},bad=(a.fails_in_row||0)>0,t=x=>x&&x.ts?fmtTs(x.ts*1000):"—";
     return `<tr><td>${lab}</td><td>${bad?'<b class="err">⚠ a falhar ('+a.fails_in_row+'x)</b>':(a.last_ok?'<span class="ok">✓ ok</span>':'<span class="mut">sem confirmação</span>')}</td><td class="mut">último ok: ${t(a.last_ok)}</td><td class="mut">${a.last_error?'último erro '+t(a.last_error)+': '+esc(a.last_error.msg||""):""}</td></tr>`};
-  const igCard=`<div class="card"><h3>Instagram (publicação)</h3><table>${igRow("tennis","Ténis")}${igRow("padel","Padel")}${igRow("padel-reels","Reels padel")}</table><p class="mut">"Sem confirmação": a Make ainda não responde com o resultado (falta o módulo Webhook response).</p></div>`;
-  $("#main").innerHTML=igCard+repCard+aiCard+quotaCard+credCard+runsCard(runs)+`
+  const igCard=`<div class="card"><h3>Instagram (publicação)</h3><table>${igRow("tennis","Ténis")}${igRow("padel","Padel")}${igRow("tennis-reels","Reels ténis")}${igRow("padel-reels","Reels padel")}</table><p class="mut">Desde 3/12/2026 publica pela API oficial da Meta (a confirmação é a resposta da Meta). Reserva: variável IG_BACKEND=make.</p></div>`;
+  const icm=(await readFile("ig_comments.json").catch(()=>({data:null}))).data||{};   // 3/12/2026: comentários por responder (API da Meta)
+  const cmCard=`<div class="card"><h3>Comentários por responder (${(icm.pending||[]).length})</h3>${(icm.pending||[]).length?`<table>${(icm.pending||[]).slice(0,15).map(c=>`<tr><td class="mut">${c.account==="padel"?"Padel":"Ténis"}</td><td><b>@${esc(c.user||"")}</b> ${esc(c.text||"")}</td><td><a href="${esc(c.post||"#")}" target="_blank" rel="noopener">post</a></td></tr>`).join("")}</table><p class="mut">As respostas são propostas na conversa dos comentários e só saem com o teu OK.</p>`:'<p class="mut">Nenhum. Atualizado de hora a hora.</p>'}</div>`;
+  $("#main").innerHTML=igCard+cmCard+repCard+aiCard+quotaCard+credCard+runsCard(runs)+`
   <div class="card"><h3>Torneios sem categoria (últimos 14 dias)</h3>${m.length?`<p class="mut">Acrescenta-os no separador Categorias.</p>`+m.map(x=>`<div>${esc(x.tournament)} <span class="mut">${esc(x.date)}</span></div>`).join(""):'<p class="ok">Todos têm categoria.</p>'}</div>`}
 
 async function noticias(){
