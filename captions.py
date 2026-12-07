@@ -500,7 +500,7 @@ def save_pending(png_path, kind, facts, mention=None, tournament=None):
         json.dump({"kind": kind, "facts": facts, "mention": mention, "tournament": tournament}, f, ensure_ascii=False, default=str)
     if mention or tournament:
         with open(base + ".tag", "w", encoding="utf-8") as f:
-            f.write(((mention or "").split() or [""])[0].lstrip("@").strip() + "\n" + (tournament or "").lstrip("@").strip())
+            f.write(" ".join(x.lstrip("@") for x in (mention or "").split()[:2]) + "\n" + (tournament or "").lstrip("@").strip())
     return base + ".facts.json"
 
 
@@ -520,5 +520,5 @@ def save_caption(png_path, kind, facts, mention=None, tournament=None):
         f.write(_mention(make_caption(kind, facts), mention, tournament))
     if mention or tournament:     # perfis a marcar na fotografia (sem arroba): 1.ª linha jogador, 2.ª torneio; lido pelo publisher
         with open(os.path.splitext(png_path)[0] + ".tag", "w", encoding="utf-8") as f:
-            f.write(((mention or "").split() or [""])[0].lstrip("@").strip() + "\n" + (tournament or "").lstrip("@").strip())
+            f.write(" ".join(x.lstrip("@") for x in (mention or "").split()[:2]) + "\n" + (tournament or "").lstrip("@").strip())
     return path
