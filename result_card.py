@@ -2810,7 +2810,7 @@ def preview_finals(out_dir):
         for k in ("p1", "p2"):
             fp, credit = find_post_photo(u[k])
             who[k] = {"name": u[k]["name"], "rank": u[k].get("rank"), "photo": fp, "credit": credit,
-                      "handle": handle_of(u[k]["name"])}
+                      "handle": handle_of(u[k]["name"], u[k].get("birthday") or u[k].get("bd"))}
         if not (who["p1"]["photo"] and who["p2"]["photo"]):
             print(f"Antevisão {u['p1']['name']} vs {u['p2']['name']}: falta foto licenciada de um dos jogadores, salto.")
             continue

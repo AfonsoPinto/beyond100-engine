@@ -112,12 +112,14 @@ def fetch_handle(name, birthday, photo_dir=None):
     """Perfil de Instagram (@utilizador) a partir da Wikidata (P2003). EXIGE data de nascimento, para não trocar de pessoa."""
     photo_dir = photo_dir or PHOTO_DIR
     key = slug(name)
-    if not key or not birthday:
+    if not key:
         return None
-    os.makedirs(photo_dir, exist_ok=True)
     path = os.path.join(photo_dir, "handles_cache.json")
     cache = _load(path, {})
     hit = cache.get(key)
+    if not birthday:            # 7/12/2026: sem data de nascimento (antevisões, jogos do dia) só serve um perfil já confirmado com ela
+        return (hit or {}).get("h") or None
+    os.makedirs(photo_dir, exist_ok=True)
     if hit and (hit.get("h") or time.time() - hit.get("ts", 0) < MISS_RETRY_DAYS * 86400):
         return hit.get("h") or None
     try:

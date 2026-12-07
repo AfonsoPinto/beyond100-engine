@@ -103,7 +103,7 @@ def _caption(e):
 
 
 def _tag(e):
-    """Perfis a marcar na foto (ficheiro .tag: 1.ª linha jogador, 2.ª torneio) -> (jogador, torneio)."""
+    """Perfis a marcar na foto (ficheiro .tag: 1.ª linha jogador(es), separados por espaço; 2.ª torneio) -> (jogadores, torneio)."""
     fp = os.path.join(POSTS_DIR, os.path.splitext(e["image"])[0] + ".tag")
     try:
         with open(fp, encoding="utf-8") as f:
@@ -117,8 +117,10 @@ def _user_tags(tag):
     """JSON no formato da API do Instagram: jogador no centro da foto, torneio no topo."""
     pl, tn = tag if isinstance(tag, tuple) else (tag, "")
     out = []
-    if pl:
-        out.append({"username": pl.lstrip("@"), "x": 0.5, "y": 0.45})   # a API quer o nome sem "@"
+    pls = [x.lstrip("@") for x in (pl or "").split() if x.strip("@")]
+    xs = [0.5] if len(pls) == 1 else [0.25, 0.75]          # antevisão: um jogador de cada lado
+    for u, x in zip(pls, xs):
+        out.append({"username": u, "x": x, "y": 0.45})        # a API quer o nome sem "@"
     if tn:
         out.append({"username": tn.lstrip("@"), "x": 0.5, "y": 0.12})
     return json.dumps(out) if out else ""
@@ -145,7 +147,7 @@ def _image_ready(url, wait_s=150):
 
 def _send_webhook(url, image_url, caption, pid, tag=("", "")):
     import requests
-    body = {"image_url": image_url, "caption": caption, "id": pid, "tag_username": tag[0], "tag_tournament": tag[1], "user_tags": _user_tags(tag)}
+    body = {"image_url": image_url, "caption": caption, "id": pid, "tag_username": (tag[0].split() or [""])[0], "tag_tournament": tag[1], "user_tags": _user_tags(tag)}
     r = requests.post(url, json=body, timeout=90)
     r.raise_for_status()
     return r
