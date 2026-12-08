@@ -326,7 +326,9 @@ def publish():
             i["skipped"] = "vídeo oficial"; changed = True; print(f"reels: {i['id']} não sai (há o vídeo oficial do torneio)"); continue
         due = dt.datetime.strptime(i["due"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
         if due > now(): continue
-        if (now() - due).total_seconds() > 30 * 3600:
+        # 8/12/2026 (análise: 3 de 9 Reels caducaram; os quadros não são notícia de última hora): quadro 72 h, resto 30 h
+        max_h = float(E("REEL_BRACKET_MAX_H", "72")) if i["kind"] == "bracket" else float(E("REEL_MAX_H", "30"))
+        if (now() - due).total_seconds() > max_h * 3600:
             i["skipped"] = "caducou"; changed = True; print(f"reels: {i['id']} caducou sem sair"); continue
         if i.get("hq") in ("queued", "pending") and (now() - due).total_seconds() < 3 * 3600:
             print(f"reels: {i['id']} espera pela versão 3D"); continue
@@ -335,7 +337,9 @@ def publish():
         if sent_today(i["sport"]) >= 1:
             continue                                   # no máximo 1 Reel por dia em cada conta
         used = _posts_today(i["sport"]) + sent_today(i["sport"])
-        if used >= c["cap"]:
+        # 8/12/2026 (análise: Reels de padel com ~13x o alcance do feed): o Reel já não precisa de lugar nos 3 posts do dia
+        # (continua no máximo 1 Reel por dia e conta); voltar ao antigo: REELS_IN_CAP=1
+        if E("REELS_IN_CAP", "0") == "1" and used >= c["cap"]:
             print(f"reels: {i['id']} espera (já saíram {used} de {c['cap']} hoje)"); continue
         vid = f"https://beyond100tennis.com/reels/{i['file']}"
         try:
@@ -345,6 +349,7 @@ def publish():
             if ig_api.available(i["sport"]):         # 3/12/2026: API oficial da Meta
                 try:
                     ok, msg = True, ig_api.publish_reel(i["sport"], vid, i["caption"])
+                    i["ig_id"] = msg                 # 8/12/2026: id do Instagram para ligar às estatísticas
                 except ig_api.IGError as er:
                     ok, msg = False, str(er)
             else:

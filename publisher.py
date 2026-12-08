@@ -260,6 +260,13 @@ def _send_carousels():
             queue = json.load(f)
     except (OSError, ValueError):
         return
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    old = [c for c in queue if not c.get("sent") and c.get("kind") == "daily" and c["id"][4:14] < today]
+    for c in old:                                # 8/12/2026: o carrossel do dia não sai noutro dia
+        c["sent"], c["skipped"] = True, "stale"
+    if old:
+        with open(CAROUSELS_FILE, "w", encoding="utf-8") as f:
+            json.dump(queue, f, ensure_ascii=False, indent=2)
     pending = [c for c in queue if not c.get("sent")]
     if not pending:
         return False
@@ -280,6 +287,7 @@ def _send_carousels():
                 try:
                     mid = ig_api.publish_carousel("tennis", urls, c["caption"][:2200])
                     ig_status.record("tennis", c["id"], True, mid)
+                    c["ig_id"] = mid                 # 8/12/2026: para ligar às estatísticas sem adivinhar pela hora
                 except ig_api.IGError as er:
                     ig_status.record("tennis", c["id"], False, str(er))
                     raise
@@ -321,8 +329,8 @@ def _send_stories(account="tennis", path=None):
             json.dump(queue, f, ensure_ascii=False, indent=2)
     pending = [c for c in queue if not c.get("sent")]
     sent_today = sorted(c.get("sent_at") or "" for c in queue if c.get("sent") and not c.get("skipped") and (c.get("sent_at") or "")[:10] == today)
-    max_day = int(os.environ.get("STORY_MAX_PER_DAY") or "3")
-    gap_h = float(os.environ.get("STORY_GAP_H") or "3")
+    max_day = int(os.environ.get("STORY_MAX_PER_DAY") or "5")      # 8/12/2026 (análise): 3 -> 5 por dia e 3 h -> 1 h entre stories;
+    gap_h = float(os.environ.get("STORY_GAP_H") or "1")           # com 3 h as do fim do dia ficavam fora de prazo (28 de 28 perdidas)
     if pending and len(sent_today) >= max_day:
         print(f"Stories: já saíram {len(sent_today)} hoje (máx. {max_day}), as restantes esperam.")
         return
@@ -362,6 +370,64 @@ def _send_stories(account="tennis", path=None):
         with open(path, "w", encoding="utf-8") as f:
             json.dump(queue, f, ensure_ascii=False, indent=2)
         print(f"Story {c['id']}: enviado.")
+
+
+def _daily_carousel(posts, now_l, now_score=12.0):
+    """8/12/2026 (análise do Instagram: carrossel semanal com alcance mediano 116, resultado solto 15): ao fim do dia
+    (DAILY_CAROUSEL_HOUR, Lisboa) junta num carrossel os resultados do dia que não saíram sozinhos (até 8 cartões,
+    os de maior interesse; mínimo DAILY_CAROUSEL_MIN). Finais e excecionais (12+) continuam a sair sozinhos.
+    Entra na fila carousels.json e sai na hora de publicação seguinte, contando como 1 post. Desligar: DAILY_CAROUSEL=0."""
+    day = now_l.strftime("%Y-%m-%d")
+    cid = f"day-{day}"
+    try:
+        with open(CAROUSELS_FILE, encoding="utf-8") as f:
+            queue = json.load(f)
+    except (OSError, ValueError):
+        queue = []
+    if any(c.get("id") == cid for c in queue):
+        return None
+    since = time.time() - 24 * 3600
+    pick = []
+    for d, es in posts.items():
+        for e in es:
+            if not str(e.get("id")).isdigit() or not e.get("image"):
+                continue
+            if e.get("sent") and e.get("skipped") not in ("stale",):
+                continue                         # já saiu sozinho (ou foi recusado pelo Instagram)
+            if (e.get("created") or 0) < since or "final" in (e.get("reasons") or []) or float(e.get("score") or 0) >= now_score:
+                continue
+            if not os.path.exists(os.path.join(POSTS_DIR, e["image"])):
+                continue
+            pick.append(e)
+    pick.sort(key=lambda e: -float(e.get("score") or 0))
+    pick = pick[:int(os.environ.get("DAILY_CAROUSEL_MAX") or "8")]
+    if len(pick) < int(os.environ.get("DAILY_CAROUSEL_MIN") or "3"):
+        print(f"Carrossel do dia: só {len(pick)} resultados, não sai.")
+        return None
+    try:
+        from result_card import load_results
+        by = {str(r.get("id")): r for r in load_results()}
+    except Exception:
+        by = {}
+    lines = []
+    for e in pick:
+        r = by.get(str(e.get("id")))
+        if r and r.get("winner") in (1, 2):
+            w, l = r["p%d" % r["winner"]]["name"], r["p%d" % (3 - r["winner"])]["name"]
+            t = (r.get("tournament") or "").split(",")[0].strip()
+            lines.append(f"• {w} def. {l}" + (f" ({t})" if t else ""))
+    cap = ("Beyond the top 100 today 🎾\n\n" + "\n".join(lines) +
+           "\n\nSwipe for every result. Full draws and scores: link in bio 🔗\nFollow @beyond100.tennis for the stories beyond the top 100."
+           "\n\n#tennis #ATPChallenger #WTA #ITFTennis #beyond100")
+    queue.append({"id": cid, "kind": "daily", "images": [e["image"] for e in pick], "caption": cap[:2200], "sent": False,
+                  "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime()), "results": [str(e.get("id")) for e in pick]})
+    for e in pick:
+        e["sent"], e["skipped"] = True, "in-carousel"
+    _save(posts)
+    with open(CAROUSELS_FILE, "w", encoding="utf-8") as f:
+        json.dump(queue[-30:], f, ensure_ascii=False, indent=2)
+    print(f"Carrossel do dia {cid}: {len(pick)} resultados na fila.")
+    return cid
 
 
 def send():
@@ -426,12 +492,17 @@ def send():
     last = max([t for e, t in sent if not is_prev(e)], default=None)
     # 11/11/2026 (Afonso: o carrossel e o Power Ranking saíram ao mesmo tempo): os carrosséis contam como post do dia,
     # respeitam o intervalo e as horas de publicação, e quando sai um nada mais sai nesta execução.
+    if env("DAILY_CAROUSEL", "1") == "1" and now_l.hour >= int(env("DAILY_CAROUSEL_HOUR", "20")):
+        try:
+            _daily_carousel(posts, now_l, float(env("SEND_NOW_SCORE", "12")))
+        except Exception as ex:                 # nunca parar a publicação por causa do carrossel
+            print(f"Carrossel do dia: falhou ({type(ex).__name__}: {ex}).")
     try:
         with open(CAROUSELS_FILE, encoding="utf-8") as f:
             _cq = json.load(f)
     except (OSError, ValueError):
         _cq = []
-    _ct = [sent_dt(c) for c in _cq if c.get("sent")]
+    _ct = [sent_dt(c) for c in [c for c in _cq if not c.get("skipped")] if c.get("sent")]
     _ct = [t for t in _ct if t]
     last = max([t for t in [last] + _ct if t], default=None)
     gap_ok = last is None or (now_l - last).total_seconds() >= gap_min * 60
@@ -477,6 +548,7 @@ def send():
                         print(f"Post {e.get('id')}: identificação recusada ({str(er0)[:80]}), publica sem ela.")
                         mid = ig_api.publish_image("tennis", url, _caption(e), None)
                     ig_status.record("tennis", e.get("id"), True, mid)
+                    e["ig_id"] = mid                 # 8/12/2026: para ligar às estatísticas sem adivinhar pela hora
                 except ig_api.IGError as er:
                     msg = str(er)
                     ig_status.record("tennis", e.get("id"), False, msg)
@@ -584,7 +656,8 @@ def send():
     sent_today = [e for e, t in sent if t.date() == now_l.date()]
     try:                                        # 16/11/2026: os Reels contam para o máximo do dia
         from reels.make import sent_today as _reels_today
-        reels_today = _reels_today("tennis")
+        # 8/12/2026 (análise: Reels com ~13x o alcance de um post solto): deixam de contar, salvo REELS_IN_CAP=1
+        reels_today = _reels_today("tennis") if env("REELS_IN_CAP", "0") == "1" else 0
     except Exception:
         reels_today = 0
     day_count = len(sent_today) + car_today + reels_today

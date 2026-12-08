@@ -40,7 +40,7 @@ def insights(account):
     from zoneinfo import ZoneInfo
     lis = ZoneInfo("Europe/Lisbon")
     while len(rows) < 300:
-        p = {"fields": "id,timestamp,media_type,media_product_type,permalink", "limit": 50}
+        p = {"fields": "id,timestamp,media_type,media_product_type,permalink,caption", "limit": 50}
         if after:
             p["after"] = after
         d = ig_api._req("GET", f"{uid}/media", account, **p)
@@ -55,9 +55,15 @@ def insights(account):
                 val = {x["name"]: (x.get("values") or [{}])[0].get("value") for x in ins.get("data") or []}
             except ig_api.IGError:
                 val = {}
+            try:                                 # 8/12/2026: seguidores e visitas ao perfil por post (pedido à parte: se a Meta
+                ex = ig_api._req("GET", f"{m['id']}/insights", account, metric="follows,profile_visits")   # recusar, o resto fica)
+                val.update({x["name"]: (x.get("values") or [{}])[0].get("value") for x in ex.get("data") or []})
+            except ig_api.IGError:
+                pass
             t = ts.astimezone(lis)
             rows.append({"id": m["id"], "when": t.strftime("%Y-%m-%d %H:%M"), "hour": t.hour, "weekday": t.strftime("%a"),
-                         "type": m.get("media_product_type") or m.get("media_type"), "permalink": m.get("permalink"), **val})
+                         "type": m.get("media_product_type") or m.get("media_type"), "media_type": m.get("media_type"),
+                         "caption": (m.get("caption") or "")[:120], "permalink": m.get("permalink"), **val})
         after = (d.get("paging") or {}).get("cursors", {}).get("after")
         if stop or not after or not (d.get("paging") or {}).get("next"):
             break
