@@ -16,12 +16,13 @@ const EDIT_FILES = {            // ficheiros que o admin pode ler e gravar
   "archived_posts.json": "pids",   // posts arquivados no Instagram (não contam para o máximo do dia)
   "reel_posted_ids.json": "pids",  // Reels que já publicaste à mão
   "reel_approved_ids.json": "pids",  // Reels "Top 3 points" que aprovaste (só saem depois disso)
+  "ig_engage_ok.json": "engage",     // 8/12/2026: comentários e respostas aprovados no painel (ig_engage.py)
   "photos/aliases.json": "names",
   "padel/photos/aliases.json": "names",
   "photos/photographers.json": "names",
   "padel/photos/photographers.json": "names",
 };
-const READ_FILES = ["results.json", "categorias_faltam.json", "categorias_torneios.json", "posts.json", "carousels.json", "stats.json", "spend.json", "news_log.json", "usage.json", "api_calls.json", "padel/data/posts.json", "padel/data/state.json", "padel/photos/scan_log.json", "photos/inbox_log.json", "padel/photos/inbox_log.json", "gsc.json", "popular.json", "reach.json", "photos/handles_cache.json", "espn_rank.json", "newsletter_state.json", "reels.json", "ig_status.json", "weekly_report.json", "llm_usage.json", "ig_comments.json", "ig_insights.json"];
+const READ_FILES = ["results.json", "categorias_faltam.json", "categorias_torneios.json", "posts.json", "carousels.json", "stats.json", "spend.json", "news_log.json", "usage.json", "api_calls.json", "padel/data/posts.json", "padel/data/state.json", "padel/photos/scan_log.json", "photos/inbox_log.json", "padel/photos/inbox_log.json", "gsc.json", "popular.json", "reach.json", "photos/handles_cache.json", "espn_rank.json", "newsletter_state.json", "reels.json", "ig_status.json", "weekly_report.json", "llm_usage.json", "ig_comments.json", "ig_insights.json", "ig_engage.json"];
 const WORKFLOWS = {             // workflow -> inputs permitidos
   "update.yml": ["checks", "min_age"],
   "photo_inbox.yml": ["sport", "url_b64", "credit", "fallback", "dry", "replace"],
@@ -90,6 +91,14 @@ function validate(kind, data) {
     if (typeof data !== "object" || Array.isArray(data) || !data) return "Tem de ser um objeto.";
     for (const [k, v] of Object.entries(data)) {
       if (typeof v !== "string" || v.length > 60 || !/^[\p{L}' .-]+$/u.test(v) || v.trim().split(/\s+/).length < 2) return `Nome inválido para "${k}": ${v}`;
+    }
+  } else if (kind === "engage") {           // {id: {text, state: ok|done|no}}
+    if (typeof data !== "object" || Array.isArray(data) || !data) return "Tem de ser um objeto.";
+    if (Object.keys(data).length > 400) return "Demasiadas entradas.";
+    for (const [k, v] of Object.entries(data)) {
+      if (!/^[a-f0-9]{12}$/.test(k) || !v || typeof v !== "object") return "Entrada inválida: " + k;
+      if (!["ok", "done", "no"].includes(v.state)) return "Estado inválido em " + k;
+      if (typeof v.text !== "string" || v.text.length > 160 || /[\r\n#@]|https?:/.test(v.text)) return "Texto inválido em " + k;
     }
   } else if (kind === "ids") {
     if (!Array.isArray(data) || !data.every(n => Number.isInteger(n) && n > 0)) return "Tem de ser uma lista de números.";

@@ -224,9 +224,13 @@ jobs:
           python -m padel.posts send || echo "padel: envio falhou (ignorado)"
           python -m padel.stories send || echo "padel: stories falharam (ignorado)"
           python ig_comments.py || echo "comentários: leitura falhou (ignorado)"
+          # 8/12/2026 (Afonso): propostas de comentários/respostas para o painel (1x por dia) e envio das RESPOSTAS aprovadas.
+          # Desligar: variável ENGAGE_ENABLED=0. Hora (Lisboa): ENGAGE_HOUR (por omissão 15).
+          ENGAGE_ENABLED="${{ vars.ENGAGE_ENABLED || '1' }}" ENGAGE_HOUR="${{ vars.ENGAGE_HOUR || '15' }}" python ig_engage.py scan || echo "comentários: propostas falharam (ignorado)"
+          python ig_engage.py send || echo "comentários: envio falhou (ignorado)"
       - name: Save sent flags
         run: |
-          bash _engine/save_state.sh "Update posts" posts.json carousels.json stories.json spend.json llm_usage.json ig_status.json ig_comments.json padel/data/posts.json padel/data/stories.json reels.json
+          bash _engine/save_state.sh "Update posts" posts.json carousels.json stories.json spend.json llm_usage.json ig_status.json ig_comments.json ig_engage.json padel/data/posts.json padel/data/stories.json reels.json
       - name: Credit check (estimated Anthropic balance)
         env:
           ANTHROPIC_CREDIT_USD: ${{ vars.ANTHROPIC_CREDIT_USD }}

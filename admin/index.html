@@ -380,9 +380,40 @@ async function estado(){
     return `<tr><td>${lab}</td><td>${bad?'<b class="err">⚠ a falhar ('+a.fails_in_row+'x)</b>':(a.last_ok?'<span class="ok">✓ ok</span>':'<span class="mut">sem confirmação</span>')}</td><td class="mut">último ok: ${t(a.last_ok)}</td><td class="mut">${a.last_error?'último erro '+t(a.last_error)+': '+esc(a.last_error.msg||""):""}</td></tr>`};
   const igCard=`<div class="card"><h3>Instagram (publicação)</h3><table>${igRow("tennis","Ténis")}${igRow("padel","Padel")}${igRow("tennis-reels","Reels ténis")}${igRow("padel-reels","Reels padel")}</table><p class="mut">Desde 3/12/2026 publica pela API oficial da Meta (a confirmação é a resposta da Meta). Reserva: variável IG_BACKEND=make.</p></div>`;
   const icm=(await readFile("ig_comments.json").catch(()=>({data:null}))).data||{};   // 3/12/2026: comentários por responder (API da Meta)
-  const cmCard=`<div class="card"><h3>Comentários por responder (${(icm.pending||[]).length})</h3>${(icm.pending||[]).length?`<table>${(icm.pending||[]).slice(0,15).map(c=>`<tr><td class="mut">${c.account==="padel"?"Padel":"Ténis"}</td><td><b>@${esc(c.user||"")}</b> ${esc(c.text||"")}</td><td><a href="${esc(c.post||"#")}" target="_blank" rel="noopener">post</a></td></tr>`).join("")}</table><p class="mut">As respostas são propostas na conversa dos comentários e só saem com o teu OK.</p>`:'<p class="mut">Nenhum. Atualizado de hora a hora.</p>'}</div>`;
+  // 8/12/2026: propostas de comentários e respostas (ig_engage.py). Respostas saem pela API depois de aprovadas;
+  // comentários em contas de outros não têm API: ficam à espera do Claude (browser) ou de "Já publiquei" à mão.
+  const ige=(await readFile("ig_engage.json").catch(()=>({data:null}))).data||{};
+  const okf=await readFile("ig_engage_ok.json").catch(()=>({data:{},sha:null}));engCard.ok=okf;
+  const props=(ige.proposals||[]).filter(p=>!["sent","done","rejected"].includes(p.status));engCard.items=props;
+  const ST={proposed:"",waiting:'<span class="ok">aprovado · à espera de publicação</span>',failed:'<b class="err">falhou</b>'};
+  const engRow=p=>{const a=(okf.data||{})[p.id]||{};const st=a.state==="ok"?(p.kind==="reply"?'<span class="ok">aprovada · sai na próxima hora</span>':ST.waiting):(ST[p.status]||"");
+    return `<tr><td class="mut">${p.account==="padel"?"Padel":"Ténis"}<br>${p.kind==="reply"?"resposta":"comentário"}</td>
+    <td>${p.kind==="reply"?`<b>@${esc(p.target||"")}</b>: ${esc(p.comment||"")}`:`<b>@${esc(p.target||"")}</b> <span class="mut">${esc((p.caption||"").slice(0,110))}${p.type==="VIDEO"?" · vídeo":""}</span>`}
+    <br><input class="etx" data-id="${esc(p.id)}" value="${esc(a.text||p.text||"")}" maxlength="150" style="width:100%;margin-top:4px">${st?"<br>"+st:""}${p.error?'<br><span class="err">'+esc(p.error)+"</span>":""}</td>
+    <td style="white-space:nowrap"><a href="${esc(p.permalink||"#")}" target="_blank" rel="noopener">post</a><br>
+    <button class="eok" data-id="${esc(p.id)}" style="font-size:12px;padding:4px 9px">${a.state==="ok"?"Desfazer":"Aprovar"}</button>
+    ${p.kind==="comment"?`<button class="ecp" data-id="${esc(p.id)}" style="font-size:12px;padding:4px 9px">Copiar</button><button class="edone" data-id="${esc(p.id)}" style="font-size:12px;padding:4px 9px">Já publiquei</button>`:""}
+    <button class="eno" data-id="${esc(p.id)}" style="font-size:12px;padding:4px 9px">Rejeitar</button></td></tr>`};
+  const cmCard=`<div class="card"><h3>Comentários e respostas propostos (${props.length})</h3>${props.length?`<table>${props.map(engRow).join("")}</table>
+    <p class="mut">Podes editar o texto antes de aprovar. Respostas nas nossas publicações saem pela API na hora seguinte. Comentários em publicações de outras contas: o Claude publica-os no browser na conversa diária, ou copias, publicas à mão e carregas em "Já publiquei".</p>`:'<p class="mut">Sem propostas. São feitas uma vez por dia (a partir das 15h).</p>'}
+    <p class="mut">Comentários por responder nas nossas publicações: ${(icm.pending||[]).length}.</p></div>`;
   $("#main").innerHTML=igCard+cmCard+repCard+aiCard+quotaCard+credCard+runsCard(runs)+`
-  <div class="card"><h3>Torneios sem categoria (últimos 14 dias)</h3>${m.length?`<p class="mut">Acrescenta-os no separador Categorias.</p>`+m.map(x=>`<div>${esc(x.tournament)} <span class="mut">${esc(x.date)}</span></div>`).join(""):'<p class="ok">Todos têm categoria.</p>'}</div>`}
+  <div class="card"><h3>Torneios sem categoria (últimos 14 dias)</h3>${m.length?`<p class="mut">Acrescenta-os no separador Categorias.</p>`+m.map(x=>`<div>${esc(x.tournament)} <span class="mut">${esc(x.date)}</span></div>`).join(""):'<p class="ok">Todos têm categoria.</p>'}</div>`;engWire()}
+
+function engCard(){}
+function engWire(){
+  const items=engCard.items||[],ok=engCard.ok||{data:{},sha:null};
+  const txt=id=>{const i=$("#main").querySelector(`input.etx[data-id="${id}"]`);return(i?i.value:"").trim().replace(/\.$/,"")};
+  const set=async(b,state)=>{b.disabled=true;const id=b.dataset.id;
+    try{const f=await readFile("ig_engage_ok.json").catch(()=>({data:{},sha:null}));const D=Object.assign({},f.data||{});
+      if(state==="ok"&&D[id]&&D[id].state==="ok")delete D[id];else D[id]={text:txt(id)||((items.find(x=>x.id===id)||{}).text||""),state};
+      await saveFile("ig_engage_ok.json",D,f.sha);toast({ok:"Aprovado.",done:"Marcado como publicado.",no:"Rejeitado."}[state]);b.closest("tr").style.opacity=state==="ok"?"1":".4";b.textContent=state==="ok"?(D[id]?"Desfazer":"Aprovar"):"✓"}
+    catch(e){toast(e.message,true)}finally{b.disabled=false}};
+  $("#main").querySelectorAll("button.eok").forEach(b=>b.onclick=()=>set(b,"ok"));
+  $("#main").querySelectorAll("button.edone").forEach(b=>b.onclick=()=>set(b,"done"));
+  $("#main").querySelectorAll("button.eno").forEach(b=>b.onclick=()=>set(b,"no"));
+  $("#main").querySelectorAll("button.ecp").forEach(b=>b.onclick=async()=>{const t=txt(b.dataset.id);
+    try{await navigator.clipboard.writeText(t);toast("Copiado: abre o post e cola.")}catch(e){prompt("Copia:",t)}})}
 
 async function noticias(){
   const [lg,vv]=await Promise.all([readFile("news_log.json").catch(()=>({data:{}})),api("vars").catch(()=>({}))]);
