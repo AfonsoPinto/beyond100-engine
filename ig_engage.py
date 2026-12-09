@@ -151,6 +151,7 @@ def _ask(system, data, feature, max_tokens=600):
         try:
             return json.loads(m.group(0)) if m else None
         except ValueError:
+            print(f"Comentários: resposta da IA ilegível ({t[:120]!r}).")
             return None
 
 
@@ -192,6 +193,7 @@ def candidates(account, st, now=None, fetch=discover):
 def pick(account, cands, st, ask=_ask):
     """Pede ao modelo os comentários e aplica as regras de volume por código (o modelo só escreve)."""
     if not cands:
+        print(f"Comentários {account}: nenhuma publicação candidata (últimas {MAX_AGE_H} h, ainda não comentadas).")
         return []
     recent = recent_history(st, PLAYER_DAYS)
     players = {(h.get("player") or "").strip().lower() for h in recent if h.get("player")}
@@ -208,6 +210,9 @@ def pick(account, cands, st, ask=_ask):
            if account == "tennis" else "Padel is always doubles; a pair is two names joined by a slash.")
     res = ask(SYSTEM.format(handle="@" + ig_api.USERNAMES[account], sport=sport, wta=wta, examples=" · ".join(EXAMPLES), n=MAX_PER_ACCOUNT),
               data, "ig_engage") or []
+    if isinstance(res, dict):            # 9/12/2026: o Gemini às vezes embrulha a lista num objeto ({"comments": [...]})
+        res = next((v for v in res.values() if isinstance(v, list)), [res] if "i" in res else [])
+    print(f"Comentários {account}: {len(cands)} publicações candidatas, {len(res) if isinstance(res, list) else 0} escolhidas pela IA.")
     out = []
     for r in res if isinstance(res, list) else []:
         try:
@@ -216,6 +221,8 @@ def pick(account, cands, st, ask=_ask):
             continue
         text = check_text(r.get("text"))
         player = (r.get("player") or "").strip()
+        if not text:
+            print(f"Comentários: texto recusado pelas regras de escrita ({str(r.get('text'))[:80]!r}).")
         if not text or (player and player.lower() in players) or per_target.get(c["target"], 0) >= MAX_PER_TARGET:
             continue
         if player and player.lower() not in c["caption"].lower():   # nome que não está na legenda: recusado
