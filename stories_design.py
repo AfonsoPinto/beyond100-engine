@@ -115,12 +115,12 @@ def champion(c):
     mc._chips(d, MX, TOP + 70, [c.get("level"), (c.get("tournament") or "").upper()], P, size=26)
     # bloco de baixo para cima
     y = 1300
-    mc._paste_sq(img, "CHAMPION", "black", 250, ACC + (255,), MX - 6, y - 270, W - 2 * MX + 12, anchor="lb")
+    mc._paste_sq(img, c.get("title") or "CHAMPION", "black", 250, ACC + (255,), MX - 6, y - 270, W - 2 * MX + 12, anchor="lb")
     mc._paste_sq(img, (c["name"] or "").upper(), "black", 150, CREAM + (255,), MX, y - 40, W - 2 * MX, anchor="lb")
     d = ImageDraw.Draw(img, "RGBA")
     meta = "  ·  ".join(x for x in [f"#{c['rank']}" if c.get("rank") else "", c.get("handle") or ""] if x)
     d.text((MX, y + 6), meta, font=mc.F("semi", 30), fill=SOFT, anchor="ls")
-    d.text((MX, y + 80), "FINAL", font=mc.F("bold", 24), fill=SOFT, anchor="ls")
+    d.text((MX, y + 80), (c.get("round") or "FINAL").upper(), font=mc.F("bold", 24), fill=SOFT, anchor="ls")
     _sets(d, MX, y + 100, c["sets"], size=70)
     opp = f"def. {c.get('opp') or ''}" + (f"  #{c['opp_rank']}" if c.get("opp_rank") else "")
     d.text((MX, y + 250), opp, font=mc._fit(d, opp, "semi", 34, W - 2 * MX), fill=CREAM, anchor="ls")
