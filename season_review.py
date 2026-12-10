@@ -309,12 +309,12 @@ def _head(img, l1, l2, sub, top=64):
     return top + 450
 
 
-def _foot(img, credits):
+def _foot(img, credits, src=None):
     d = ImageDraw.Draw(img)
     d.text((64, H - 92), "@beyond100.tennis", font=mc.F("bold", 30), fill=CREAM, anchor="lm")
-    d.text((64, H - 52), SRC.replace(" (tour-level singles)", ""), font=mc.F("med", 18), fill=SOFT, anchor="lm")
+    d.text((64, H - 52), (src or SRC).replace(" (tour-level singles)", ""), font=mc.F("med", 18), fill=SOFT, anchor="lm")
     if credits:                                                      # créditos das fotos numa faixa própria (não tapam a marca)
-        cr = "Photos: " + " · ".join(dict.fromkeys(" ".join(str(c).split()) for c in credits if c))
+        cr = "Photos: " + " · ".join(dict.fromkeys(" ".join(str(c).replace("Photo: ", "").replace("Foto: ", "").split()) for c in credits if c))
         f = mc.F("med", 14)
         words, lines, cur = cr.split(" "), [], ""
         for w in words:
@@ -472,8 +472,104 @@ def numbers_card(out):
     return out
 
 
+# 10/12/2026 (Afonso aprovou conteúdo de pausa de época): "Challenger kings" — títulos de singulares no ATP Challenger Tour e
+# nos WTA 125 (o nosso nicho), da Wikipedia. A temporada Challenger acaba a 20/12.
+CH_PAGES = {"atp": ["2026_ATP_Challenger_Tour"], "wta": ["2026_WTA_125_tournaments", "2026_WTA_125_tour"]}
+CH_SRC = "Data: Wikipedia, 2026 ATP Challenger Tour & 2026 WTA 125 tournaments (singles)"
+
+
+def ch_titles(lg):
+    """[(jogador, país, títulos de singulares, [])] da tabela por jogador (colunas Total | Player | S | D)."""
+    for pg in CH_PAGES[lg]:
+        try:
+            t = _get(pg)
+        except Exception:
+            continue
+        k = -1
+        for anchor in ("Titles_won_by_player", "Statistical_information", "Statistics"):
+            k = t.find(f'id="{anchor}"')
+            if k >= 0:
+                break
+        if k < 0:
+            continue
+        for tb in re.findall(r"<table[^>]*>(.*?)</table>", t[k:k + 400000], re.S)[:4]:
+            head = [_txt(h).lower() for h in re.findall(r"<th[^>]*>(.*?)</th>", tb.split("</tr>")[0], re.S)]
+            if "player" not in " ".join(head):
+                continue
+            out = []
+            for r in re.findall(r"<tr[^>]*>(.*?)</tr>", tb, re.S)[1:]:
+                cells = [c for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", r, re.S)]
+                name = None
+                for c in cells:
+                    a = re.findall(r'<a [^>]*href="/wiki/[^"]+"[^>]*title="([^"]+)"[^>]*>[^<]+</a>', c)
+                    a = [x for x in a if not re.search(r"\d{4}|tennis|Tour", x)]
+                    if a:
+                        name = re.sub(r"\s*\(.*?\)$", "", html.unescape(a[0])); break
+                if not name:
+                    continue
+                nums = [int(_txt(c)) for c in cells if re.fullmatch(r"\d{1,2}", _txt(c) or "")]
+                ctry = re.search(r'<abbr title="([^"]+)">([A-Z]{3})</abbr>', r) or re.search(r'title="([A-Z][a-z]+(?: [A-Z][a-z]+)*)"><img', r)
+                # Total | S | D [| S | D]: o 2.º número é o de singulares
+                if len(nums) >= 2:
+                    out.append((name, ctry.group(2) if ctry and ctry.lastindex == 2 else "", nums[1], []))
+            out = [o for o in out if o[2] > 0]
+            if out:
+                return sorted(out, key=lambda x: -x[2])
+    return []
+
+
+def challenger_card(out, rows=None):
+    """rows: {"atp": [...], "wta": [...]} (para testes); senão vem da Wikipedia."""
+    d0 = rows or {lg: ch_titles(lg) for lg in ("atp", "wta")}
+    img = _canvas()
+    d = ImageDraw.Draw(img)
+    x = _pill(d, 64, 64, "BEYOND100", CREAM, BG)
+    _pill(d, x + 12, 64, "2026 IN REVIEW", ACC, BG)
+    mc._paste_sq(img, "CHALLENGER", "black", 150, CREAM, 60, 140, 960, sx=0.74)
+    mc._paste_sq(img, "KINGS & QUEENS", "black", 150, ACC, 60, 270, 960, sx=0.74)
+    d = ImageDraw.Draw(img)
+    d.text((66, 440), "Most singles titles · ATP Challenger & WTA 125", font=mc.F("semi", 32), fill=SOFT)
+    credits, y = [], 508
+    for lg, lab in (("atp", "ATP CHALLENGER"), ("wta", "WTA 125")):
+        rs = d0.get(lg) or []
+        if not rs:
+            continue
+        top = rs[0][2]
+        d.text((64, y), lab, font=mc.F("black", 30), fill=ACC)
+        lw = d.textlength(lab, font=mc.F("black", 30))
+        d.line([(64 + lw + 20, y + 18), (W - 64, y + 18)], fill=(70, 110, 92), width=2)
+        y += 50
+        # empatados no 2.º lugar: mostram-se até 4 linhas
+        for i, (name, ctry, n, evs) in enumerate(rs[:4] if lg == "atp" else rs[:3]):
+            lead = n == top
+            h = 92 if i == 0 else 70
+            av, cr = _avatar(name, h - 12)
+            if cr:
+                credits.append(cr)
+            bx = 64 + h + 4
+            maxw = W - 64 - 110 - bx
+            bw = max(int(maxw * n / top), 320)
+            ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            ImageDraw.Draw(ov).rounded_rectangle([bx, y, bx + bw, y + h - 12], radius=(h - 12) // 2,
+                                                 fill=(ACC + (255,)) if lead else (247, 242, 230, 30))
+            img.alpha_composite(ov)
+            img.alpha_composite(av, (64, y))
+            d = ImageDraw.Draw(img)
+            fg = BG if lead else CREAM
+            nm = f"{name}  {ctry}" if ctry else name
+            d.text((bx + 26, y + (h - 12) / 2), nm, font=mc._fit(d, nm, "xb" if i == 0 else "bold", 34 if i == 0 else 29, bw - 46), fill=fg, anchor="lm")
+            d.text((W - 64, y + (h - 12) / 2), str(n), font=mc.F("black", 72 if i == 0 else 54), fill=CREAM if lead else ACC, anchor="rm")
+            y += h + 6
+        y += 24
+    _foot(img, credits, CH_SRC)
+    img.convert("RGB").save(out, quality=92)
+    return out
+
+
 PLAN = {"2026-12-01": "titles", "2026-12-08": "first", "2026-12-15": "top20", "2026-12-22": "nations", "2026-12-29": "numbers"}
-CARDS = {"titles": titles_card, "first": first_card, "top20": newtop20_card, "nations": nations_card, "numbers": numbers_card}
+# Challenger kings: data por confirmar com o Afonso (a temporada Challenger acaba a 20/12)
+PLAN_EXTRA = {}
+CARDS = {"challenger": challenger_card, "titles": titles_card, "first": first_card, "top20": newtop20_card, "nations": nations_card, "numbers": numbers_card}
 
 
 def caption(kind):
