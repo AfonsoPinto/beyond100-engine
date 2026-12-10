@@ -292,9 +292,20 @@ def send(gap_s=None):
     gap = int(gap_s if gap_s is not None else os.environ.get("ENGAGE_GAP_S") or "90")
     sent = 0
     changed = False
+    # 10/12/2026 (Afonso): respostas nas nossas publicações 100% automáticas (ENGAGE_AUTO_REPLY=1, por omissão).
+    # De hora a hora escreve a resposta aos comentários novos e publica-a sem esperar pelo painel; "Rejeitar" no painel
+    # continua a travar uma resposta que ainda não saiu. ENGAGE_AUTO_REPLY=0 volta a exigir aprovação.
+    auto = os.environ.get("ENGAGE_AUTO_REPLY", "1") == "1"
+    if auto:
+        new = replies(st)
+        if new:
+            st.setdefault("proposals", []).extend(new)
+            changed = True
     for p in st.get("proposals", []):
         a = ok.get(p["id"]) or {}
         state = a.get("state") if isinstance(a, dict) else None
+        if auto and p["kind"] == "reply" and not state and p.get("status") == "proposed":
+            state = "ok"
         if p.get("status") in ("sent", "done", "rejected") or not state:
             continue
         text = check_text(a.get("text") or p["text"], max_words=10) or p["text"]
