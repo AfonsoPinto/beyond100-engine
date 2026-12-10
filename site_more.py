@@ -247,4 +247,13 @@ def ig_page(posts, results, linkable, n=12):
            '.igc img{width:100%;height:auto;border-radius:12px;display:block}.igw{margin:6px 0 0;font-weight:600}</style>')
     return (css + '<section class="page-h"><h1>From our Instagram</h1><p>The players from our latest posts on '
             '<a href="https://www.instagram.com/beyond100.tennis/">@beyond100.tennis</a>. Tap a name for the full profile: '
-            'ranking, results and stats.</p></section><div class="igg">' + "".join(cards) + '</div>')
+            'ranking, results and stats.</p></section>' + _nl() + '<div class="igg">' + "".join(cards) + '</div>')
+
+
+def _nl():
+    """10/12/2026 (Afonso aprovou): convite para a newsletter na página da bio do Instagram (o mesmo cartão das outras páginas)."""
+    try:
+        import nl_cta
+        return nl_cta.inline("Get the week's best stories beyond the top 100", "One email a week. Free.")
+    except Exception:
+        return ""
