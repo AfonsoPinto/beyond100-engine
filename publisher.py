@@ -506,7 +506,7 @@ def send():
     _ct = [t for t in _ct if t]
     last = max([t for t in [last] + _ct if t], default=None)
     gap_ok = last is None or (now_l - last).total_seconds() >= gap_min * 60
-    _slots = sorted(int(x) for x in env("POST_SLOTS", "13,18,21").split(",") if x.strip().isdigit())
+    _slots = sorted(int(x) for x in env("POST_SLOTS", "10,13,18").split(",") if x.strip().isdigit())
     _day_now = sum(1 for e, t in sent if t.date() == now_l.date()) + sum(1 for t in _ct if t.date() == now_l.date())
     _open = sum(1 for h in _slots if now_l.hour >= h)
     if any(not c.get("sent") for c in _cq):
@@ -585,10 +585,10 @@ def send():
 
     # 9/11/2026 (pedido do Afonso): no máximo DAY_MAX_POSTS (3) por dia no feed, contando tudo (resultados, antevisões,
     # especiais e carrosséis), e que sejam os melhores do dia. Em vez de publicar à medida que os jogos acabam, há 3 horas de
-    # publicação (POST_SLOTS, Lisboa: 13h, 18h, 21h); em cada uma sai o post com mais interesse na fila das últimas 24 h.
+    # publicação (POST_SLOTS, Lisboa: 10h, 13h, 18h desde 10/12/2026; antes 13h, 18h, 21h); em cada uma sai o post com mais interesse na fila das últimas 24 h.
     # Um post excecional (SEND_NOW_SCORE, 12+: título, surpresa gigante) não espera pela hora, mas conta para os 3.
     day_max = int(env("DAY_MAX_POSTS", "3"))
-    slots = sorted(int(x) for x in env("POST_SLOTS", "13,18,21").split(",") if x.strip().isdigit())
+    slots = sorted(int(x) for x in env("POST_SLOTS", "10,13,18").split(",") if x.strip().isdigit())
     now_score = float(env("SEND_NOW_SCORE", "12"))
     prev_score = float(env("PREVIEW_SCORE", "9"))
     other_score = float(env("SPECIAL_SCORE", "9"))
@@ -726,6 +726,10 @@ def send():
     rescue = float(env("SLOT_RESCUE_MIN", "8"))
     if cur is not None and cur >= 1 and day_count == 0 and bar > rescue:
         print(f"Ainda nenhum post hoje: às {slots[cur]}h a fasquia desce de {bar:g} para {rescue:g}.")
+        bar = rescue
+    # 10/12/2026 (Afonso): com poucos jogos (ex.: dezembro) a fasquia desce para SLOT_RESCUE_MIN, para os lugares não ficarem vazios
+    if cur is not None and len(pending) <= int(env("LOW_VOLUME_N", "4")) and bar > rescue:
+        print(f"Poucos posts na fila ({len(pending)}): às {slots[cur]}h a fasquia desce de {bar:g} para {rescue:g}.")
         bar = rescue
     if slots_open and day_count < slots_open and v < bar:
         print(f"Hora de publicação ({slots[cur]}h), mas o melhor da fila ({e.get('id')}, {v:g}) não chega a {bar:g}: o lugar fica para mais tarde.")
