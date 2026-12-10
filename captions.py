@@ -6,6 +6,7 @@ Regras de segurança:
 - sem chave ou com erro de rede, usa-se a legenda-modelo (o workflow nunca falha por causa disto).
 """
 import json
+import unicodedata
 import os
 import re
 
@@ -243,13 +244,13 @@ def _numbers(text):
     return set(re.findall(r"\d+", text))
 
 
-LINK_LINE = "Full match, draw and highlights: link in bio 🔗"
+LINK_LINE = "Player profiles and full results: link in bio 🔗"   # 10/12/2026: a bio aponta para /ig
 FOLLOW_LINE = "Follow @beyond100.tennis for the stories beyond the top 100."
 
 
 def _finish(text, kind=""):
     """Acrescenta 'Full results: link in bio' antes das hashtags (uma só vez)."""
-    link_line = {"news": "More tennis beyond the top 100: link in bio 🔗", "preview": "Live score and result: link in bio 🔗"}.get(kind, LINK_LINE)
+    link_line = {"news": "More tennis beyond the top 100: link in bio 🔗", "preview": "Player profiles and live score: link in bio 🔗"}.get(kind, LINK_LINE)
     if any(k in (kind or "") for k in ("road", "power", "climb", "rising", "weekly", "record", "season", "race", "top10")):
         link_line = "Full list: link in bio 🔗"   # 8/12/2026: listas não têm "match, draw and highlights"
     text = (text or "").strip()
@@ -263,10 +264,41 @@ def _finish(text, kind=""):
     return text + "\n" + add
 
 
+def _tags_line(facts):
+    """10/12/2026 (teste de 2 semanas aprovado pelo Afonso): hashtags fixas por código — apelido(s), torneio, circuito e marca."""
+    if not isinstance(facts, dict):
+        return None
+    tn = re.sub(r"[^A-Za-z0-9]", "", (facts.get("tournament") or "").split(" ")[0] if facts.get("tournament") else "")
+    tour, g = (facts.get("tour") or "").lower(), (facts.get("gender") or "").lower()
+    circ = {"challenger": "#WTA125" if g == "women" else "#ATPChallenger", "itf": "#ITFTennis",
+            "tour": "#WTA" if g == "women" else "#ATPTour"}.get(tour)
+    sur = []
+    for k in ("p1", "p2", "player_1", "player_2", "winner", "player"):
+        p = facts.get(k)
+        if isinstance(p, dict) and p.get("name"):
+            w = re.sub(r"[^A-Za-z0-9]", "", unicodedata.normalize("NFD", p["name"].split()[-1]).encode("ascii", "ignore").decode())
+            if w and w not in sur:
+                sur.append(w)
+    tags = [f"#{x}" for x in sur[:2]] + ([f"#{tn}"] if tn else []) + ([circ] if circ else []) + ["#Beyond100"]
+    return " ".join(dict.fromkeys(tags)) if (tn or circ) else None
+
+
+def _with_tags(text, facts):
+    line = _tags_line(facts)
+    if not line or os.environ.get("FIXED_HASHTAGS", "1") != "1":
+        return text
+    lines = (text or "").rstrip().split("\n")
+    if lines and lines[-1].lstrip().startswith("#"):
+        lines[-1] = line
+    else:
+        lines += ["", line]
+    return "\n".join(lines)
+
+
 def make_caption(kind, facts):
     global FEATURE
     FEATURE = f"caption-{kind}"
-    return _finish(_make_caption(kind, facts), kind)
+    return _with_tags(_finish(_make_caption(kind, facts), kind), facts)
 
 
 def _ask(key, payload, extra="", model=None):

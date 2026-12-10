@@ -220,3 +220,40 @@ def share_html(url, text, title="Share this result", sport="tennis", sub=""):
             f'<a class="ic" href="#" data-u="{html.escape(url)}" onclick="{html.escape(cp)}" aria-label="Copy link" title="Copy link">{ico("link")}</a></div>'
             '<div class="ok" aria-live="polite"></div>'
             f'<div class="ig"><span>Stories, results and upsets every day</span><a href="{ig}" target="_blank" rel="noopener">{ico("ig")}Follow {handle}</a></div></section>')
+
+
+
+def ig_page(posts, results, linkable, n=12):
+    """/ig (10/12/2026, aprovado pelo Afonso): a página do link da bio do Instagram. As últimas publicações do @beyond100.tennis,
+    cada uma com ligação às páginas dos jogadores (as legendas do Instagram não têm links clicáveis)."""
+    by = {str(r.get("id")): r for r in results}
+    sent = [e for v in posts.values() for e in v if e.get("sent") and not e.get("skipped") and (e.get("sent_image") or e.get("image"))]
+    sent.sort(key=lambda e: e.get("sent_at") or "", reverse=True)
+    cards = []
+    for e in sent[:n]:
+        img = e.get("sent_image") or e.get("image")
+        r = by.get(str(e.get("id")).replace("preview-", ""))
+        who = []
+        if r:
+            ps = [r.get("p1") or {}, r.get("p2") or {}]
+            if r.get("winner") in (1, 2) and not str(e.get("id")).startswith("preview-"):
+                ps = [r["p%d" % r["winner"]], r["p%d" % (3 - r["winner"])]]
+            who = [p.get("name") for p in ps if p.get("name")]
+        links = " · ".join(_plink(w, linkable) for w in who) or "Beyond100"
+        when = (e.get("sent_at") or "")[:10]
+        cards.append(f'<article class="igc"><img src="/posts/{esc(img)}" alt="" loading="lazy" width="270" height="338">'
+                     f'<p class="igw">{links}</p><p class="cr">{esc(when)}</p></article>')
+    css = ('<style>.igg{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}'
+           '.igc img{width:100%;height:auto;border-radius:12px;display:block}.igw{margin:6px 0 0;font-weight:600}</style>')
+    return (css + '<section class="page-h"><h1>From our Instagram</h1><p>The players from our latest posts on '
+            '<a href="https://www.instagram.com/beyond100.tennis/">@beyond100.tennis</a>. Tap a name for the full profile: '
+            'ranking, results and stats.</p></section>' + _nl() + '<div class="igg">' + "".join(cards) + '</div>')
+
+
+def _nl():
+    """10/12/2026 (Afonso aprovou): convite para a newsletter na página da bio do Instagram (o mesmo cartão das outras páginas)."""
+    try:
+        import nl_cta
+        return nl_cta.inline("Get the week's best stories beyond the top 100", "One email a week. Free.")
+    except Exception:
+        return ""

@@ -126,7 +126,7 @@ def _day_label(day):
     return time.strftime("%b %d", time.strptime(day, "%Y-%m-%d")).replace(" 0", " ").upper()
 
 
-def story_champion(r):
+def story_champion(r, title=None, rnd=None):
     """Devolve (imagem, tags)."""
     import stories_design as sd
     sd.use("tennis")
@@ -134,7 +134,7 @@ def story_champion(r):
     win, los = r["p%d" % w], r["p%d" % (3 - w)]
     c = _who(win)
     c.update(opp=los["name"], opp_rank=los.get("rank"), sets=_sets(r), level=webapp.classify(r)[3],
-             tournament=webapp.base_tournament(r.get("tournament", "")), date=_day_label(r["date"]))
+             tournament=webapp.base_tournament(r.get("tournament", "")), date=_day_label(r["date"]), title=title, round=rnd)
     return sd.champion(c)
 
 
@@ -244,6 +244,20 @@ def run(out_dir="out", force=False):
         if force or sid not in have:
             queue = [s for s in queue if s["id"] != sid]
             add(sid, story_champion(r))
+    # 10/12/2026 (Afonso aprovou): story extra para a maior surpresa do dia (vencedor com ranking muito pior), no máx. 1 por dia
+    def _gap(r):
+        w, l = r["p%d" % r["winner"]], r["p%d" % (3 - r["winner"])]
+        rw, rl = w.get("rank") or w.get("ranking"), l.get("rank") or l.get("ranking")
+        if not (isinstance(rw, int) and isinstance(rl, int)) or rl > 150:
+            return 0
+        return rw - rl if (rw >= 3 * rl and rw - rl >= 100) else 0
+    ups = sorted((r for r in _day_matches(results, day) if r not in finals and r.get("winner") in (1, 2) and _gap(r)), key=_gap, reverse=True)
+    if ups and (force or f"upset-{ups[0].get('id')}" not in have):
+        r = ups[0]
+        sid = f"upset-{r.get('id')}"
+        queue = [s for s in queue if s["id"] != sid]
+        img, tags = story_champion(r, title="UPSET", rnd=r.get("round") or "")
+        add(sid, (img, tags))
     rows = [r for r in _day_matches(results, day)]
     sid = f"results-{day}"
     if len(rows) >= MIN_RESULTS and (force or sid not in have):
