@@ -243,13 +243,13 @@ def _numbers(text):
     return set(re.findall(r"\d+", text))
 
 
-LINK_LINE = "Full match, draw and highlights: link in bio 🔗"
+LINK_LINE = "Player profiles and full results: link in bio 🔗"   # 10/12/2026: a bio aponta para /ig
 FOLLOW_LINE = "Follow @beyond100.tennis for the stories beyond the top 100."
 
 
 def _finish(text, kind=""):
     """Acrescenta 'Full results: link in bio' antes das hashtags (uma só vez)."""
-    link_line = {"news": "More tennis beyond the top 100: link in bio 🔗", "preview": "Live score and result: link in bio 🔗"}.get(kind, LINK_LINE)
+    link_line = {"news": "More tennis beyond the top 100: link in bio 🔗", "preview": "Player profiles and live score: link in bio 🔗"}.get(kind, LINK_LINE)
     if any(k in (kind or "") for k in ("road", "power", "climb", "rising", "weekly", "record", "season", "race", "top10")):
         link_line = "Full list: link in bio 🔗"   # 8/12/2026: listas não têm "match, draw and highlights"
     text = (text or "").strip()

@@ -2160,6 +2160,15 @@ def build_site(out_dir="site", player=None):
                        path="order-of-play.html", desc="Start times for today's and tomorrow's matches on the ATP Challenger, ITF, ATP and WTA tours, with live scores and results.",
                        ld=[_crumbs([("Order of play", "order-of-play.html")])] + extras.order_of_play_ld(SITE_BASE)))
     paths.append(_p)
+    try:                                    # 10/12/2026: /ig, página do link da bio do Instagram (noindex: não mexe no Google)
+        _posts = json.load(open(POSTS_FILE, encoding="utf-8")) if os.path.exists(POSTS_FILE) else {}
+        _p = os.path.join(out_dir, "ig.html")
+        with open(_p, "w", encoding="utf-8") as f:
+            f.write(_shell("From our Instagram · Beyond100", site_more.ig_page(_posts, results, linkable), tx, path="ig.html",
+                           desc="The players from our latest Instagram posts, with links to their profiles.", noindex=True))
+        paths.append(_p)
+    except Exception as _e:
+        print(f"Página /ig falhou: {_e}")
     _p = os.path.join(out_dir, "next.html")
     with open(_p, "w", encoding="utf-8") as f:
         f.write(_shell("Next week on the Challenger, ITF and WTA tours · Beyond100", site_more.next_week_page(results, linkable, _rs), tx,
