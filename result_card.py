@@ -2102,7 +2102,7 @@ def build_site(out_dir="site", player=None):
         except Exception:
             _ep = {}
         # páginas muito pobres ficam fora do Google até haver mais dados (perfil do ESPN ou próximo jogo marcado já contam)
-        _thin = len(_ms) < 3 and not _h and not _ep.get("n")   # 1/12/2026: mais exigente (antes: < 2 jogos; o próximo jogo bastava)
+        _thin = len(_ms) < 5 and not _h and not _ep.get("n")   # 10/12/2026 (Afonso): < 5 jogos (antes < 3; 1/12: < 2)
         try:                                            # quem as pessoas procuram nunca fica fora do Google
             import reach
             if slug_p in reach.searched_slugs():

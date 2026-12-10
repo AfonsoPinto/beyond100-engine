@@ -1024,6 +1024,20 @@ def send():
         pend = intro[:1]                                           # apresentação primeiro, uma de cada vez, por ordem
     order = ([e for e in pend if e["kind"] == "intro"] + [e for e in pend if e["kind"] in ("preview", "tour_preview", "newpairs", "top10", "race")] + [e for e in pend if e["kind"] == "weekly"] +
              sorted([e for e in pend if e["kind"] == "result"], key=lambda e: -e.get("score", 0)))
+    # 10/12/2026 (Afonso aprovou, com os números do Instagram: antevisão de torneio 24 e meias 34 visualizações vs Reels 232,
+    # antevisões de final 113 e finais 102): os fracos só saem quando hoje não há nada forte (Reel, antevisão ou final).
+    weak = lambda e: e["kind"] == "tour_preview" or (e["kind"] == "result" and ((e.get("facts") or {}).get("round") or "") == "Semi-final")
+    strong_pend = any(e["kind"] == "preview" or (e["kind"] == "result" and ((e.get("facts") or {}).get("round") or "") == "Final") for e in pend)
+    try:
+        from reels.make import sent_today as _rt
+        strong_today = _rt("padel") > 0
+    except Exception:
+        strong_today = False
+    if strong_pend or strong_today:
+        _n = len(order)
+        order = [e for e in order if not weak(e)]
+        if len(order) < _n:
+            print(f"Padel: {_n - len(order)} post(s) fracos (antevisão de torneio/meias) esperam: hoje há Reel, antevisão ou final.")
     # 16/11/2026 (Afonso: o mesmo par duas vezes seguidas com a mesma foto): quem apareceu em foto num post das últimas 48 h
     # não volta a sair com resultado, exceto o cartão dos campeões (id "c-..."). O lugar passa para o post seguinte.
     rep_h = float(env("PADEL_REPEAT_H", "48"))
