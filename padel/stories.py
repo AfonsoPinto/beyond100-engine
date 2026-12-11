@@ -149,7 +149,8 @@ def make(force=False):
             c = _side(W, rk, t.get("name"))
             c.update(opp=_pair(L), opp_rank=_best(L, rk), sets=_sets(m), level=posts.level_tag(t), tournament=posts.short_name(t), date=lab(day))
             img = sd.champion(c)
-            _add(q, sid, img, {"tags": _tags([c], [(0.5, 0.36)])}, [c])
+            lo = {"handles": [h for h in (_handle(p) for p in L) if h]}          # 11/12/2026: os adversários também
+            _add(q, sid, img, {"tags": _tags([c, lo], [(0.5, 0.36), (0.5, 0.8)])}, [c])
         sid = f"results-{day}"
         if sid not in have and len(done) >= 3:
             done.sort(key=lambda m: (-(m.get("round") == 1), m.get("round") or 99, posts.rank_sum(posts.team(m, m["winner"]), rk)))
@@ -159,13 +160,16 @@ def make(force=False):
                 W, L = posts.team(m, m["winner"]), posts.team(m, posts.other(m["winner"]))
                 x = _side(W, rk, t.get("name"))
                 x.update(opp=_pair(L), opp_rank=_best(L, rk), sets=_sets(m), label=_label(m, t))
+                x["opp_h"] = [h for h in (_handle(p) for p in L) if h]
                 rows.append(x)
             if not rows[0].get("photo"):                         # o destaque precisa de foto: o 1.º com foto passa para cima
                 k = next((i for i, r in enumerate(rows) if r.get("photo")), 0)
                 rows.insert(0, rows.pop(k))
             img = sd.results(lab(day), rows)
             pos = [(0.5, 0.26)] + [(0.12, (1130 + 70 + 160 * i) / 1920) for i in range(len(rows) - 1)]
-            _add(q, sid, img, {"tags": _tags(rows, pos)}, rows)
+            opp = [{"handles": r.get("opp_h") or []} for r in rows]
+            opos = [(0.35, 0.51)] + [(0.6, (1130 + 110 + 160 * i) / 1920) for i in range(len(rows) - 1)]
+            _add(q, sid, img, {"tags": _tags(rows + opp, pos + opos)}, rows)
     _save(q)
 
 
