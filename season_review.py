@@ -309,12 +309,12 @@ def _head(img, l1, l2, sub, top=64):
     return top + 450
 
 
-def _foot(img, credits):
+def _foot(img, credits, src=None):
     d = ImageDraw.Draw(img)
     d.text((64, H - 92), "@beyond100.tennis", font=mc.F("bold", 30), fill=CREAM, anchor="lm")
-    d.text((64, H - 52), SRC.replace(" (tour-level singles)", ""), font=mc.F("med", 18), fill=SOFT, anchor="lm")
+    d.text((64, H - 52), (src or SRC).replace(" (tour-level singles)", ""), font=mc.F("med", 18), fill=SOFT, anchor="lm")
     if credits:                                                      # créditos das fotos numa faixa própria (não tapam a marca)
-        cr = "Photos: " + " · ".join(dict.fromkeys(" ".join(str(c).split()) for c in credits if c))
+        cr = "Photos: " + " · ".join(dict.fromkeys(" ".join(str(c).replace("Photo: ", "").replace("Foto: ", "").split()) for c in credits if c))
         f = mc.F("med", 14)
         words, lines, cur = cr.split(" "), [], ""
         for w in words:
@@ -472,8 +472,151 @@ def numbers_card(out):
     return out
 
 
+# 10/12/2026 (Afonso aprovou conteúdo de pausa de época): "Challenger kings" — títulos de singulares no ATP Challenger Tour e
+# nos WTA 125 (o nosso nicho), da Wikipedia. A temporada Challenger acaba a 20/12.
+CH_PAGES = {"atp": ["2026_ATP_Challenger_Tour"], "wta": ["2026_WTA_125_tournaments", "2026_WTA_125_tour"]}
+CH_SRC = "Data: Wikipedia, 2026 ATP Challenger Tour & 2026 WTA 125 tournaments (singles)"
+
+
+def ch_titles(lg):
+    """[(jogador, país, títulos de singulares, [])] da tabela por jogador (colunas Total | Player | S | D)."""
+    for pg in CH_PAGES[lg]:
+        try:
+            t = _get(pg)
+        except Exception:
+            continue
+        k = -1
+        for anchor in ("Titles_won_by_player", "Statistical_information", "Statistics"):
+            k = t.find(f'id="{anchor}"')
+            if k >= 0:
+                break
+        if k < 0:
+            continue
+        for tb in re.findall(r"<table[^>]*>(.*?)</table>", t[k:k + 400000], re.S)[:4]:
+            head = [_txt(h).lower() for h in re.findall(r"<th[^>]*>(.*?)</th>", tb.split("</tr>")[0], re.S)]
+            if "player" not in " ".join(head):
+                continue
+            out = []
+            for r in re.findall(r"<tr[^>]*>(.*?)</tr>", tb, re.S)[1:]:
+                cells = [c for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", r, re.S)]
+                name = None
+                for c in cells:
+                    a = re.findall(r'<a [^>]*href="/wiki/[^"]+"[^>]*title="([^"]+)"[^>]*>[^<]+</a>', c)
+                    a = [x for x in a if not re.search(r"\d{4}|tennis|Tour", x)]
+                    if a:
+                        name = re.sub(r"\s*\(.*?\)$", "", html.unescape(a[0])); break
+                if not name:
+                    continue
+                nums = [int(_txt(c)) for c in cells if re.fullmatch(r"\d{1,2}", _txt(c) or "")]
+                ctry = re.search(r'<abbr title="([^"]+)">([A-Z]{3})</abbr>', r) or re.search(r'title="([A-Z][a-z]+(?: [A-Z][a-z]+)*)"><img', r)
+                # Total | S | D [| S | D]: o 2.º número é o de singulares
+                if len(nums) >= 2:
+                    out.append((name, ctry.group(2) if ctry and ctry.lastindex == 2 else "", nums[1], []))
+            out = [o for o in out if o[2] > 0]
+            if out:
+                return sorted(out, key=lambda x: -x[2])
+    return []
+
+
+def _rounded_photo(name, size, radius=36, centering=(0.5, 0.22)):
+    """Foto do jogador num retângulo arredondado (iniciais sobre verde quando não há foto). Devolve (imagem, crédito)."""
+    try:
+        import features
+        fp, cr = features._hero_photo(name)
+    except Exception:
+        fp, cr = None, None
+    w, h = size
+    if fp:
+        ph = mc._photo(fp, (w, h), centering=centering)
+    else:
+        ph = Image.new("RGBA", (w, h), MID + (255,))
+        ini = "".join(x[0] for x in name.split()[:2]).upper()
+        ImageDraw.Draw(ph).text((w / 2, h / 2), ini, font=mc.F("black", int(min(w, h) * 0.3)), fill=CREAM, anchor="mm")
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, w - 1, h - 1], radius=radius, fill=255)
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    out.paste(ph, (0, 0), m)
+    return out, cr
+
+
+def challenger_card(out, rows=None):
+    """Desenho v2 (10/12/2026, o Afonso pediu melhor): o rei do ATP Challenger em destaque com foto grande e o número de títulos
+    gigante, os seguintes em lista, e as rainhas do WTA 125 em três cartões lado a lado. rows: {"atp": [...], "wta": [...]}."""
+    d0 = rows or {lg: ch_titles(lg) for lg in ("atp", "wta")}
+    atp, wta = d0.get("atp") or [], d0.get("wta") or []
+    img = _canvas()
+    d = ImageDraw.Draw(img)
+    x = _pill(d, 64, 56, "BEYOND100", CREAM, BG)
+    _pill(d, x + 12, 56, "2026 IN REVIEW", ACC, BG)
+    mc._paste_sq(img, "CHALLENGER", "black", 132, CREAM, 60, 120, 960, sx=0.72)
+    mc._paste_sq(img, "KINGS & QUEENS", "black", 132, ACC, 60, 232, 960, sx=0.72)
+    credits = []
+    # --- ATP: destaque
+    y0 = 392
+    d = ImageDraw.Draw(img)
+    d.text((64, y0), "ATP CHALLENGER · MOST SINGLES TITLES", font=mc.F("black", 24), fill=SOFT)
+    if atp:
+        name, ctry, n, _ = atp[0]
+        ph, cr = _rounded_photo(name, (420, 400), centering=(0.5, 0.08))
+        if cr:
+            credits.append(cr)
+        img.alpha_composite(ph, (64, y0 + 40))
+        sh = Image.new("RGBA", (420, 400), (0, 0, 0, 0))                     # sombra em baixo para o nome
+        for i in range(200):
+            ImageDraw.Draw(sh).line([(0, 400 - 200 + i), (420, 400 - 200 + i)], fill=BG + (int(235 * i / 200),))
+        m = Image.new("L", (420, 400), 0)
+        ImageDraw.Draw(m).rounded_rectangle([0, 0, 419, 399], radius=36, fill=255)
+        sh.putalpha(Image.composite(sh.getchannel("A"), Image.new("L", (420, 400), 0), m))
+        img.alpha_composite(sh, (64, y0 + 40))
+        d = ImageDraw.Draw(img)
+        first, last = (name.split()[0], " ".join(name.split()[1:])) if len(name.split()) > 1 else ("", name)
+        d.text((92, y0 + 40 + 400 - 96), first, font=mc.F("semi", 28), fill=CREAM, anchor="ls")
+        d.text((92, y0 + 40 + 400 - 40), last.upper(), font=mc._fit(d, last.upper(), "black", 44, 360, 22), fill=CREAM, anchor="ls")
+        # número gigante + legenda
+        big = mc._squeeze(str(n), "black", 230, ACC + (255,), sx=0.9)
+        img.alpha_composite(big, (522, y0 + 36))
+        d = ImageDraw.Draw(img)
+        ty = y0 + 36 + big.height + 8
+        d.text((528, ty), "TITLES" + (f"  ·  {ctry}" if ctry else ""), font=mc.F("black", 40), fill=CREAM, anchor="lt")
+        # os seguintes
+        ry = ty + 84
+        rest = [r for r in atp[1:] if r[2] == atp[1][2]][:4] if len(atp) > 1 else []
+        if rest:
+            d.text((528, ry - 34), f"THEN, WITH {rest[0][2]} TITLES", font=mc.F("black", 20), fill=ACC, anchor="lt")
+        for i, (nm, c, k, _) in enumerate(rest):
+            yy = ry + i * 50
+            ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            ImageDraw.Draw(ov).rounded_rectangle([528, yy, W - 64, yy + 42], radius=21, fill=(247, 242, 230, 24))
+            img.alpha_composite(ov)
+            d = ImageDraw.Draw(img)
+            t = f"{nm}  {c}" if c else nm
+            d.text((548, yy + 21), t, font=mc._fit(d, t, "bold", 24, W - 64 - 548 - 20, 14), fill=CREAM, anchor="lm")
+    # --- WTA 125: três cartões
+    y1 = max(y0 + 40 + 400 + 30, ry + 4 * 50 + 14)
+    d = ImageDraw.Draw(img)
+    top = wta[0][2] if wta else 0
+    queens = [r for r in wta if r[2] == top][:3] or wta[:3]
+    d.text((64, y1), f"WTA 125 · {top} TITLES EACH" if len(queens) > 1 and all(q[2] == top for q in queens) else "WTA 125 · MOST SINGLES TITLES",
+           font=mc.F("black", 24), fill=SOFT)
+    cw, gap = (W - 128 - 2 * 24) // 3, 24
+    for i, (nm, c, k, _) in enumerate(queens):
+        xx = 64 + i * (cw + gap)
+        ph, cr = _rounded_photo(nm, (cw, 200), radius=28)
+        if cr:
+            credits.append(cr)
+        img.alpha_composite(ph, (xx, y1 + 38))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([xx + cw - 74, y1 + 38 + 14, xx + cw - 14, y1 + 38 + 74], radius=30, fill=ACC)
+        d.text((xx + cw - 44, y1 + 38 + 44), str(k), font=mc.F("black", 40), fill=BG, anchor="mm")
+        last = (nm.split() or [""])[-1].upper() + (f"  {c}" if c else "")
+        d.text((xx + 4, y1 + 38 + 200 + 34), last, font=mc._fit(d, last, "black", 32, cw - 8, 16), fill=CREAM, anchor="ls")
+    _foot(img, credits, CH_SRC)
+    img.convert("RGB").save(out, quality=92)
+    return out
+
 PLAN = {"2026-12-01": "titles", "2026-12-08": "first", "2026-12-15": "top20", "2026-12-22": "nations", "2026-12-29": "numbers"}
-CARDS = {"titles": titles_card, "first": first_card, "top20": newtop20_card, "nations": nations_card, "numbers": numbers_card}
+PLAN["2026-12-21"] = "challenger"   # 10/12/2026: data aprovada pelo Afonso (a temporada Challenger acaba a 20/12)
+CARDS = {"challenger": challenger_card, "titles": titles_card, "first": first_card, "top20": newtop20_card, "nations": nations_card, "numbers": numbers_card}
 
 
 def caption(kind):
