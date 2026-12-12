@@ -16,7 +16,5 @@ jobs:
       - run: rm -rf _engine/.git && tar -C _engine -cf - . | tar -xf - && echo "_engine/" >> .git/info/exclude
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install requests pillow
-      - env: { URLB: "${{ vars.AP_TEST_URLB }}" }
-        run: python authorised_photo.py --sport tennis --player "Weronika Falkowska" --handle @weronika.falkowska --post https://www.instagram.com/p/DgDteLigBSA/ --url-b64 "$URLB" --photographer @mpiecha
-      - run: bash _engine/save_state.sh "Authorised photo (Weronika Falkowska, teste)" $(cat .inbox_changed)
+      - run: pip install requests pillow && python authorised_photo.py
+      - run: bash _engine/save_state.sh "Authorised photos (teste)" $(cat .inbox_changed)

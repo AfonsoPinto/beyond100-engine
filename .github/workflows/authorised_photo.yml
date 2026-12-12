@@ -1,14 +1,8 @@
 name: Authorised photo
 on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
-    inputs:
-      sport: { description: "tennis ou padel", default: "tennis" }
-      player: { description: "nome do jogador", required: true }
-      handle: { description: "conta do jogador (@...)", required: true }
-      post: { description: "link da publicação", required: true }
-      url_b64: { description: "endereço da imagem em base64", required: true }
-      credit: { description: "crédito (vazio = Photo: @conta)", default: "" }
-      photographer: { description: "fotógrafo indicado na publicação (@...)", default: "" }
 permissions:
   contents: read
 concurrency:
@@ -22,27 +16,21 @@ jobs:
       - name: Dados (repositório privado) + código (este repositório público)
         uses: actions/checkout@v4
         with: { repository: AfonsoPinto/beyond100, ref: main, token: "${{ secrets.DATA_TOKEN }}" }
-      - uses: actions/checkout@v4
+      - name: Há pedidos?
+        id: q
+        run: |
+          if [ -s photos/autorizadas/pedidos.json ] && [ "$(tr -d ' \n' < photos/autorizadas/pedidos.json)" != "[]" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "Sem pedidos."; fi
+      - if: steps.q.outputs.go == '1'
+        uses: actions/checkout@v4
         with: { path: _engine }
-      - name: Código do motor por cima dos dados
-        run: |
-          rm -rf _engine/.git && tar -C _engine -cf - . | tar -xf - && echo "_engine/" >> .git/info/exclude
-      - uses: actions/setup-python@v5
+      - if: steps.q.outputs.go == '1'
+        name: Código do motor por cima dos dados
+        run: rm -rf _engine/.git && tar -C _engine -cf - . | tar -xf - && echo "_engine/" >> .git/info/exclude
+      - if: steps.q.outputs.go == '1'
+        uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install requests pillow
-      - name: Descarregar e guardar
-        env:
-          SPORT: ${{ github.event.inputs.sport }}
-          PLAYER: ${{ github.event.inputs.player }}
-          HANDLE: ${{ github.event.inputs.handle }}
-          POST: ${{ github.event.inputs.post }}
-          URLB: ${{ github.event.inputs.url_b64 }}
-          CREDIT: ${{ github.event.inputs.credit }}
-          PHOTOG: ${{ github.event.inputs.photographer }}
-        run: |
-          python authorised_photo.py --sport "$SPORT" --player "$PLAYER" --handle "$HANDLE" --post "$POST" \
-            --url-b64 "$URLB" --credit "$CREDIT" --photographer "$PHOTOG"
-      - name: Save
-        run: bash _engine/save_state.sh "Authorised photo ($PLAYER)" $(cat .inbox_changed)
-        env:
-          PLAYER: ${{ github.event.inputs.player }}
+      - if: steps.q.outputs.go == '1'
+        run: pip install requests pillow && python authorised_photo.py
+      - if: steps.q.outputs.go == '1'
+        name: Save
+        run: bash _engine/save_state.sh "Authorised photos" $(cat .inbox_changed)
