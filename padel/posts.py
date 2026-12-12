@@ -36,7 +36,7 @@ QUIET_ON = (os.environ.get("PADEL_QUIET_FIP") or "1").strip().lower() not in ("0
 
 def _tags_padel(e):
     """12/12/2026 (Afonso: todos os posts com os jogadores tagados). Devolve (user_tags JSON ou "", nomes sem handle).
-    Vencedores primeiro (em cima), adversários por baixo; handles de padel/data/handles.json (só perfis verificados)."""
+    Só os vencedores; handles de padel/data/handles.json (só perfis verificados)."""
     try:
         with open(os.path.join(DATA, "handles.json"), encoding="utf-8") as f:
             hd = json.load(f)
@@ -44,7 +44,7 @@ def _tags_padel(e):
         hd = {}
     fa = e.get("facts") or {}
     out, falta, vistos = [], [], set()
-    for lado, y in (("winners", 0.45), ("losers", 0.8)):
+    for lado, y in (("winners", 0.45),):                     # 12/12/2026: só os vencedores são marcados (Afonso)
         ps = [p for p in fa.get(lado) or [] if isinstance(p, dict) and p.get("name")]
         xs = [0.5] if len(ps) == 1 else [0.3, 0.7]
         for p, x in zip(ps, xs):
