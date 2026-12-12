@@ -530,7 +530,33 @@ def send():
                 return k, vs[k]
         return "C", e["image"]
 
+    def _sem_tag(e):
+        """12/12/2026 (Afonso: todos os posts com os jogadores tagados): um resultado sem perfil do vencedor espera (TAGS_OBRIGATORIAS=0 desliga).
+        Regista os nomes em tags_em_falta_tenis.json para serem procurados no Instagram."""
+        if not is_res(e) or _tag(e)[0] or env("TAGS_OBRIGATORIAS", "1").lower() in ("0", "no", "off", "false"):
+            return False
+        nomes = []
+        try:
+            with open(os.path.join(POSTS_DIR, os.path.splitext(e["image"])[0] + ".facts.json"), encoding="utf-8") as f:
+                fa = json.load(f).get("facts") or {}
+            nomes = [str((fa.get(k) or {}).get("name")) for k in ("p1", "p2") if (fa.get(k) or {}).get("name")]
+        except (OSError, ValueError):
+            pass
+        fp = "tags_em_falta_tenis.json"
+        try:
+            with open(fp, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            d = {}
+        d[str(e.get("id"))] = {"jogadores": nomes, "desde": d.get(str(e.get("id")), {}).get("desde") or time.strftime("%Y-%m-%d", time.gmtime())}
+        with open(fp, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, indent=1, sort_keys=True)
+        print(f"Post {e.get('id')}: espera, falta o perfil do vencedor (tags_em_falta_tenis.json).")
+        return True
+
     def send_one(d, e):
+        if _sem_tag(e):
+            return False
         style, img = pick(e) if e.get("variants") else (None, e["image"])
         url = f"{SITE_URL}/posts/{img}"
         if not _image_ready(url):               # fica na fila e tenta na próxima execução
