@@ -24,6 +24,7 @@ from padel.fetch import load_matches, load  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QFILE = os.path.join(os.path.dirname(__file__), "data", "posts.json")
+DATA = os.path.dirname(QFILE)
 POSTS_DIR = os.path.join(ROOT, "posts")
 SITE = (os.environ.get("SITE_URL") or "https://beyond100tennis.com").rstrip("/")
 PREMIER = {"major", "p1", "p2", "finals"}
@@ -31,6 +32,45 @@ LEVEL_PTS = {"finals": 4, "major": 4, "p1": 3, "p2": 2, "fip_platinum": 3, "fip_
 LEVEL_TAG = {"major": "PREMIER MAJOR", "p1": "PREMIER P1", "p2": "PREMIER P2", "finals": "PREMIER FINALS",
              "fip_platinum": "FIP PLATINUM", "fip_gold": "FIP GOLD", "fip_silver": "FIP SILVER", "fip_other": "FIP"}
 QUIET_ON = (os.environ.get("PADEL_QUIET_FIP") or "1").strip().lower() not in ("0", "no", "off", "false")   # FIP "outros" só em semanas sem Premier nem FIP Platinum/Gold
+
+
+def _tags_padel(e):
+    """12/12/2026 (Afonso: todos os posts com os jogadores tagados). Devolve (user_tags JSON ou "", nomes sem handle).
+    Só os vencedores; handles de padel/data/handles.json (só perfis verificados)."""
+    try:
+        with open(os.path.join(DATA, "handles.json"), encoding="utf-8") as f:
+            hd = json.load(f)
+    except (OSError, ValueError):
+        hd = {}
+    fa = e.get("facts") or {}
+    out, falta, vistos = [], [], set()
+    for lado, y in (("winners", 0.45),):                     # 12/12/2026: só os vencedores são marcados (Afonso)
+        ps = [p for p in fa.get(lado) or [] if isinstance(p, dict) and p.get("name")]
+        xs = [0.5] if len(ps) == 1 else [0.3, 0.7]
+        for p, x in zip(ps, xs):
+            h = hd.get(p["name"])
+            if isinstance(h, str) and re.fullmatch(r"@[A-Za-z0-9._]{1,30}", h):
+                u = h.lstrip("@")
+                if u not in vistos:
+                    vistos.add(u)
+                    out.append({"username": u, "x": x, "y": y})
+            elif lado == "winners":
+                falta.append(p["name"])
+    return (json.dumps(out) if out else ""), falta
+
+
+def _regista_falta(e, falta):
+    """Guarda os nomes sem handle (padel/data/tags_em_falta.json) para serem procurados no Instagram."""
+    fp = os.path.join(DATA, "tags_em_falta.json")
+    try:
+        with open(fp, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    for n in falta:
+        d.setdefault(n, {"post": str(e.get("id")), "desde": time.strftime("%Y-%m-%d", time.gmtime())})
+    with open(fp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=1, sort_keys=True)
 
 
 def quiet_week(t, tours):
@@ -1049,6 +1089,13 @@ def send():
         if e["kind"] == "result" and not str(e.get("id")).startswith("c-") and shown & {str(x) for x in e.get("photo_pids") or []}:
             print(f"Padel: {e.get('id')} fica de fora (a mesma pessoa já saiu em foto nas últimas {rep_h:.0f} h).")
             continue
+        _tags, _falta = ("", [])
+        if e["kind"] == "result":
+            _tags, _falta = _tags_padel(e)
+            if _falta and os.environ.get("TAGS_OBRIGATORIAS", "1").strip() not in ("0", "no", "off", "false"):
+                _regista_falta(e, _falta)                          # 12/12/2026: sem handle dos vencedores o post espera (não sai sem tag)
+                print(f"Padel {e['id']}: espera, falta o perfil de {', '.join(_falta)} (tags_em_falta.json).")
+                continue
         style, imgf = None, e["image"]
         if e.get("variants"):                                      # 12/11/2026: o modelo que não saiu nos 2 últimos resultados
             recent = [x.get("style") or "C" for x in sorted([x for x in sent if x["kind"] == "result"], key=lambda x: x.get("sent_ts", 0))][-2:]
@@ -1062,12 +1109,18 @@ def send():
             import ig_api, ig_status
             if ig_api.available("padel"):           # 3/12/2026: API oficial da Meta (token IG_ACCESS_TOKEN_PADEL)
                 try:
-                    ok, msg = True, ig_api.publish_image("padel", img, caption(e))
+                    try:
+                        ok, msg = True, ig_api.publish_image("padel", img, caption(e), _tags or None)
+                    except ig_api.IGError as er0:       # identificação recusada (perfil privado/errado): sai sem ela
+                        if not _tags:
+                            raise
+                        print(f"Padel {e['id']}: identificação recusada ({str(er0)[:80]}), publica sem ela.")
+                        ok, msg = True, ig_api.publish_image("padel", img, caption(e))
                 except ig_api.IGError as er:
                     ok, msg = False, str(er)
             else:
                 _r = requests.post(url, json={"image_url": img, "caption": caption(e), "id": f"padel-{e['id']}", "account": "padel",
-                                              "tag_username": "", "tag_tournament": "", "user_tags": []}, timeout=90)
+                                              "tag_username": "", "tag_tournament": "", "user_tags": json.loads(_tags) if _tags else []}, timeout=90)
                 _r.raise_for_status()
                 ok, msg = ig_status.parse(_r)
             ig_status.record("padel", e["id"], ok, msg)
