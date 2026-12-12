@@ -2445,6 +2445,13 @@ def interest(m):
                 m["_reach_pts"] = round(b, 2)             # o publisher precisa dele para a regra da manhã
     except Exception as e:
         print("Alcance: erro", type(e).__name__, e)
+    try:                                              # 12/12/2026 (Afonso): vencedor que nos autorizou tem mais privilégio (pode repostar-nos)
+        import authorised
+        if authorised.entry((m["players"]["p%d" % w] or {}).get("name"), "tennis"):
+            score += authorised.AUTH_BONUS
+            why.append("authorised")
+    except Exception as e:
+        print("Autorizados: erro", type(e).__name__, e)
     return score, why
 
 
@@ -2455,6 +2462,13 @@ def handle_of(name, birthday=None):
     """Perfil de Instagram: 1.º a lista verificada à mão (handles.json), 2.º a Wikidata (só com data de nascimento a bater certo).
     AUTO_HANDLES=0 desliga a Wikidata. Sem perfil = sem menção."""
     import fetch_photos
+    try:                                              # 12/12/2026: quem nos autorizou é sempre marcado (conta da lista dos autorizados)
+        import authorised
+        _ah = authorised.handle(name, "tennis")
+        if _ah:
+            return _ah
+    except Exception:
+        pass
     data = _load_json(HANDLES_FILE, {})
     key = fetch_photos.slug(name or "")
     for k, v in data.items():
@@ -2613,9 +2627,19 @@ def maybe_post(m, out_dir, force=False):
     score, why = interest(m)
     # prioridade a jogos COM imagem: com foto licenciada ganha bónus; sem foto precisa de mais interesse
     _w = winner_index(m)
-    has_photo = bool(_w and find_post_photo(m["players"]["p%d" % _w], dry=True)[0])   # 9/11/2026: só conta foto que passe o filtro de qualidade
+    _auth = None                                      # 12/12/2026: vencedor autorizado -> a foto que ele publicou (photos/autorizadas/)
+    if _w and "authorised" in why:
+        try:
+            import authorised
+            _wn = m["players"]["p%d" % _w].get("name")
+            _auth = authorised.photo(_wn, "tennis")
+            if not _auth and not force and authorised.need_photo(m.get("id"), _wn, "tennis", m):
+                return None                           # espera pela foto dele (a tarefa do browser pede-a; refeito em run_results)
+        except Exception as e:
+            print("Autorizados (foto): erro", type(e).__name__, e)
+    has_photo = bool(_auth) or bool(_w and find_post_photo(m["players"]["p%d" % _w], dry=True)[0])   # 9/11/2026: só conta foto que passe o filtro de qualidade
     score += PHOTO_BONUS if has_photo else 0
-    if has_photo and "final" not in why:              # 5/11/2026: a mesma foto em posts seguidos estraga o feed (finais/títulos: sem castigo). Se a melhor opção
+    if has_photo and not _auth and "final" not in why:              # 5/11/2026: a mesma foto em posts seguidos estraga o feed (finais/títulos: sem castigo). Se a melhor opção
         try:                                          # (a usada há mais tempo) saiu há pouco, é porque não há outra: perde pontos
             _age = (time.time() - find_post_photo(m["players"]["p%d" % _w], dry=True)[2]) / 86400
             if _age < PHOTO_REPEAT_DAYS:                  # 9/11/2026 (Afonso): foto repetida há pouco -> não publica (finais sim)
@@ -2655,7 +2679,14 @@ def maybe_post(m, out_dir, force=False):
     ev = upset_event(m)
     _, _, _, tag = webapp.classify(webapp.api_view(m))
     _wd = _who(pw)
-    _fp, _cr = find_post_photo(pw)                   # alterna as fotos do vencedor de post para post
+    _fp, _cr = (_auth[0], _auth[1]) if _auth else find_post_photo(pw)     # alterna as fotos do vencedor de post para post
+    if _auth:
+        try:
+            import authorised
+            authorised.mark_used(_auth[2])
+            authorised.done_photo(m.get("id"))
+        except Exception as e:
+            print("Autorizados (uso): erro", type(e).__name__, e)
     if _fp:
         _wd.update(photo=_fp, credit=_cr)
     d = {"winner": _wd, "loser": _who(pl), "sets": sets,
@@ -2739,6 +2770,11 @@ def maybe_post(m, out_dir, force=False):
     with open(POSTS_FILE, "w", encoding="utf-8") as f:
         json.dump(posts, f, ensure_ascii=False, indent=2)
     print(f"Post: {png} (interesse {score:g}: {', '.join(why)})")
+    try:                                              # 12/12/2026: vencedor que ainda não contactámos -> lista a contactar (tarefa do browser)
+        import authorised
+        authorised.maybe_contact(pw.get("name"), "tennis", handle_of(pw.get("name"), pw.get("birthday")), pw.get("ranking"), os.path.basename(png))
+    except Exception as e:
+        print("Autorizados (contactar): erro", type(e).__name__, e)
     return png
 
 
@@ -2889,6 +2925,15 @@ def run_results(out_dir, max_checks):
     now = time.time()
     state = {k: t for k, t in load_state().items() if now - t < TRACK_MAX_AGE_H * 3600}
     prio, meta = {}, {}
+    os.makedirs(out_dir, exist_ok=True)
+    try:                                              # 12/12/2026: posts de autorizados que esperavam pela foto (chegou, ou passou o tempo)
+        import authorised
+        for _k, _mm in authorised.pending_matches():
+            print(f"Jogo {_k}: autorizado, refaz o post.")
+            maybe_post(_mm, out_dir)
+            authorised.done_photo(_k)
+    except Exception as e:
+        print("Autorizados (refazer): erro", type(e).__name__, e)
     if not state:
         save_state(state)
         print("Sem jogos em acompanhamento. Corre primeiro com --live.")

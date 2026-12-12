@@ -19,7 +19,7 @@ jobs:
       - name: Há pedidos?
         id: q
         run: |
-          if [ -s photos/autorizadas/pedidos.json ] && [ "$(tr -d ' \n' < photos/autorizadas/pedidos.json)" != "[]" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "Sem pedidos."; fi
+          if [ -s autorizadas/pedidos.json ] && [ "$(tr -d ' \n' < autorizadas/pedidos.json)" != "[]" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "Sem pedidos."; fi
       - if: steps.q.outputs.go == '1'
         uses: actions/checkout@v4
         with: { path: _engine }

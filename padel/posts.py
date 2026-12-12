@@ -49,6 +49,12 @@ def _tags_padel(e):
         xs = [0.5] if len(ps) == 1 else [0.3, 0.7]
         for p, x in zip(ps, xs):
             h = hd.get(p["name"])
+            if not h:                                     # quem nos autorizou é sempre marcado (conta da lista dos autorizados)
+                try:
+                    import authorised
+                    h = authorised.handle(p["name"], "padel")
+                except Exception:
+                    h = None
             if isinstance(h, str) and re.fullmatch(r"@[A-Za-z0-9._]{1,30}", h):
                 u = h.lstrip("@")
                 if u not in vistos:
@@ -252,6 +258,13 @@ def interest(m, tour, rk, matches, tours=None):
                 why.append("reach:" + "+".join(bw))
     except Exception as ex:
         print("Padel alcance: erro", type(ex).__name__, ex)
+    try:                                              # 12/12/2026 (Afonso): par vencedor com um jogador que nos autorizou: mais privilégio
+        import authorised
+        if any(authorised.entry(x.get("name"), "padel") for x in W):
+            score += authorised.AUTH_BONUS
+            why.append("authorised")
+    except Exception as ex:
+        print("Padel autorizados: erro", type(ex).__name__, ex)
     return {"score": round(score, 1), "why": why, "gap": gap, "surprise": surprise, "champion": champion, "first": first,
             "seed_w": sw, "seed_l": sl, "elo_w": None if ec is None else round(ec * 100)}
 
@@ -309,7 +322,23 @@ def make():
                 continue
         w = m["winner"]
         W, L = team(m, w), team(m, other(w))
-        ph = best_photo(W, t.get("name"))
+        ph = None
+        if "authorised" in info["why"]:              # 12/12/2026: foto que o jogador autorizado publicou (photos/autorizadas/)
+            try:
+                import authorised
+                for _p in W:
+                    _a = authorised.photo(_p.get("name"), "padel")
+                    if _a:
+                        ph = {"path": _a[0], "credit": _a[1], "pid": _p.get("id"), "_auth": _a[2]}
+                        break
+                if not ph:
+                    _an = next(x.get("name") for x in W if authorised.entry(x.get("name"), "padel"))
+                    if authorised.need_photo(f"padel-{mid}", _an, "padel"):
+                        del seen[mid]                 # volta a ser visto na próxima execução (espera pela foto dele)
+                        continue
+            except Exception as ex:
+                print("Padel autorizados (foto): erro", type(ex).__name__, ex)
+        ph = ph or best_photo(W, t.get("name"))
         if not ph:
             print(f"Padel {mid}: {'/'.join(p.get('short_name') or '' for p in W)} sem foto livre, não sai.")
             continue
@@ -335,6 +364,16 @@ def make():
                            **({"rbcp": [ph["rbcp"]]} if ph.get("rbcp") else {})})
         made += 1
         print(f"Padel {mid}: cartão ({info['score']}: {', '.join(info['why']) or 'round'}).")
+        try:                                          # 12/12/2026: foto autorizada usada / vencedores a contactar
+            import authorised
+            if ph.get("_auth"):
+                authorised.mark_used(ph["_auth"])
+            authorised.done_photo(f"padel-{mid}")
+            _hd = load("handles.json", {})
+            for _p in W:
+                authorised.maybe_contact(_p.get("name"), "padel", _hd.get(_p.get("name")), rk.get(str(_p.get("id"))), fn)
+        except Exception as ex:
+            print("Padel autorizados: erro", type(ex).__name__, ex)
     made += make_previews(q, tours, matches, rk)
     made += make_tour_preview(q, tours, rk)
     for _f in (lambda: make_new_pairs(q, tours, matches, rk), lambda: make_race(q, tours, matches, rk), lambda: make_top10(q, rk)):
