@@ -2649,6 +2649,13 @@ def maybe_post(m, out_dir, force=False):
             print("Foto repetida: erro", type(e).__name__)
     if REQUIRE_PHOTO and not has_photo:
         print(f"Jogo {m.get('id')}: sem foto licenciada do vencedor, fica só no site.")
+        if _w and score >= POST_MIN_SCORE:            # 13/12/2026: daria post mas falta foto -> pedir autorização ao vencedor (se ainda não foi contactado)
+            try:
+                import authorised
+                _pw = m["players"]["p%d" % _w]
+                authorised.maybe_contact(_pw.get("name"), "tennis", handle_of(_pw.get("name"), _pw.get("birthday")), _pw.get("ranking"))
+            except Exception as e:
+                print("Autorizados (contactar): erro", type(e).__name__, e)
         return None
     need = POST_MIN_SCORE + (0 if has_photo else NO_PHOTO_EXTRA)
     if score < need and not force:
