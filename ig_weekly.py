@@ -17,7 +17,7 @@ import ig_api
 
 INSIGHTS = "ig_insights.json"
 HANDLES = "handles.json"
-SOURCES = {"tennis": ["atpchallenger"], "padel": ["premierpadel"]}
+SOURCES = {"tennis": ["atpchallenger", "worldtennis_tour", "wta"], "padel": ["premierpadel", "padelfip"]}   # 13/12/2026: mais fontes, corre todos os dias
 PADEL_HANDLES = "padel/data/handles.json"
 SKIP = re.compile(r"open|challenger|tennis|tenis|tour|federa|fed|cup|atp|wta|itf|usta|club|official_?$|^_|tv$|sport", re.I)
 

@@ -1,5 +1,7 @@
 name: Instagram (weekly)
 on:
+  schedule:
+    - cron: "23 5 * * *"     # 13/12/2026: todos os dias (perfis novos dos jogadores e estatísticas)
   workflow_dispatch:
 permissions:
   contents: write
