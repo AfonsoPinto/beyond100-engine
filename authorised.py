@@ -61,9 +61,14 @@ def entry(name, sport):
 
 
 def handle(name, sport):
+    """Conta a marcar: da lista dos autorizados ou, se não estiver lá, das contas encontradas pela tarefa do browser
+    (autorizadas/handles_novos.json: {"tennis": {nome: @conta}, "padel": {...}}; fora de handles.json para não chocar com o motor)."""
     e = entry(name, sport)
     h = (e or {}).get("handle") or ""
-    return h if re.fullmatch(r"@[A-Za-z0-9._]{1,30}", h) else None
+    if not h:
+        k = _n(name)
+        h = next((v for n_, v in (_load("handles_novos.json", {}).get(sport) or {}).items() if _n(n_) == k), "") if k else ""
+    return h if re.fullmatch(r"@[A-Za-z0-9._]{1,30}", h or "") else None
 
 
 def photo(name, sport, repeat_days=10):

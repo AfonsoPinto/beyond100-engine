@@ -540,6 +540,19 @@ def send():
             with open(os.path.join(POSTS_DIR, os.path.splitext(e["image"])[0] + ".facts.json"), encoding="utf-8") as f:
                 fa = json.load(f).get("facts") or {}
             nomes = [str((fa.get(k) or {}).get("name")) for k in ("p1", "p2") if (fa.get(k) or {}).get("name")]
+            _wn = (fa.get("p%s" % fa.get("winner")) or {}).get("name")
+            try:                                      # 13/12/2026: conta encontrada entretanto (autorizados / handles_novos.json) -> escreve o .tag e o post sai
+                import authorised
+                _h = _wn and authorised.handle(_wn, "tennis")
+            except Exception:
+                _h = None
+            if _h:
+                _tf = os.path.join(POSTS_DIR, os.path.splitext(e["image"])[0] + ".tag")
+                _old = (open(_tf, encoding="utf-8").read().split("\n") + ["", ""])[:2] if os.path.exists(_tf) else ["", ""]
+                with open(_tf, "w", encoding="utf-8") as f:
+                    f.write(_h + "\n" + _old[1].strip())
+                print(f"Post {e.get('id')}: conta de {_wn} encontrada ({_h}), já não espera.")
+                return False
         except (OSError, ValueError):
             pass
         fp = "tags_em_falta_tenis.json"

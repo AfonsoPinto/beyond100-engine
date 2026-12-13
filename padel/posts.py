@@ -345,7 +345,7 @@ def make():
                 import authorised
                 _hd = load("handles.json", {})
                 for _p in W:
-                    authorised.maybe_contact(_p.get("name"), "padel", _hd.get(_p.get("name")), rk.get(str(_p.get("id"))))
+                    authorised.maybe_contact(_p.get("name"), "padel", _hd.get(_p.get("name")) or authorised.handle(_p.get("name"), "padel"), rk.get(str(_p.get("id"))))
             except Exception as ex:
                 print("Padel autorizados (contactar): erro", type(ex).__name__, ex)
             continue
@@ -378,7 +378,7 @@ def make():
             authorised.done_photo(f"padel-{mid}")
             _hd = load("handles.json", {})
             for _p in W:
-                authorised.maybe_contact(_p.get("name"), "padel", _hd.get(_p.get("name")), rk.get(str(_p.get("id"))), fn)
+                authorised.maybe_contact(_p.get("name"), "padel", _hd.get(_p.get("name")) or authorised.handle(_p.get("name"), "padel"), rk.get(str(_p.get("id"))), fn)
         except Exception as ex:
             print("Padel autorizados: erro", type(ex).__name__, ex)
     made += make_previews(q, tours, matches, rk)
