@@ -36,5 +36,6 @@ jobs:
         run: |
           python ig_validate.py || echo "validação falhou (ignorado)"
           python weekly_report.py || echo "relatório falhou (ignorado)"
+          python video_requests.py || echo "pedidos de vídeos falharam (ignorado)"
       - name: Save
-        run: bash _engine/save_state.sh "Instagram (diário)" ig_insights.json handles.json padel/data/handles.json $(ls handles_validacao.json relatorio_semanal.md 2>/dev/null)
+        run: bash _engine/save_state.sh "Instagram (diário)" ig_insights.json handles.json padel/data/handles.json $(ls handles_validacao.json relatorio_semanal.md autorizadas/torneios_contactar.json handles_torneios.json 2>/dev/null)
