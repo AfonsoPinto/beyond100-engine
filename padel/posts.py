@@ -341,6 +341,13 @@ def make():
         ph = ph or best_photo(W, t.get("name"))
         if not ph:
             print(f"Padel {mid}: {'/'.join(p.get('short_name') or '' for p in W)} sem foto livre, não sai.")
+            try:                                      # 13/12/2026: daria post mas falta foto -> pedir autorização aos vencedores (se ainda não foram contactados)
+                import authorised
+                _hd = load("handles.json", {})
+                for _p in W:
+                    authorised.maybe_contact(_p.get("name"), "padel", _hd.get(_p.get("name")), rk.get(str(_p.get("id"))))
+            except Exception as ex:
+                print("Padel autorizados (contactar): erro", type(ex).__name__, ex)
             continue
         sets = [(s.get(w), s.get(other(w))) for s in m["score"]]
         try:
