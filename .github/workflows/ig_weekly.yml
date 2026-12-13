@@ -28,5 +28,13 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_ACCESS_TOKEN_PADEL: ${{ secrets.IG_ACCESS_TOKEN_PADEL }}
         run: python ig_weekly.py
+      - name: Validação dos perfis dos jogadores e relatório semanal (13/12/2026, sem Claude)
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_ACCESS_TOKEN_PADEL: ${{ secrets.IG_ACCESS_TOKEN_PADEL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python ig_validate.py || echo "validação falhou (ignorado)"
+          python weekly_report.py || echo "relatório falhou (ignorado)"
       - name: Save
-        run: bash _engine/save_state.sh "Instagram semanal" ig_insights.json handles.json padel/data/handles.json
+        run: bash _engine/save_state.sh "Instagram (diário)" ig_insights.json handles.json padel/data/handles.json $(ls handles_validacao.json relatorio_semanal.md 2>/dev/null)
