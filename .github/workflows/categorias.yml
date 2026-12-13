@@ -1,5 +1,7 @@
 name: Update tournament categories
 on:
+  schedule:
+    - cron: "17 4 * * 0"     # 13/12/2026: todos os domingos (calendário do ano seguinte entra sozinho)
   workflow_dispatch:
 permissions:
   contents: write
