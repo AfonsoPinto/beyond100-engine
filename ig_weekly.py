@@ -128,9 +128,29 @@ def main():
         if not ig_api._tok(acc):
             continue
         try:
-            out[acc] = insights(acc)
+            rows = insights(acc)
         except ig_api.IGError as e:
             print(f"Instagram {acc}: estatísticas falharam ({e})")
+            continue
+        # 14/12/2026: a 14/12 às 05:23 a Meta devolveu 0 em todas as publicações (às 22:50 já dava os números certos) e o
+        # relatório semanal saiu todo a zeros. Uma resposta a zeros nunca apaga números que já tínhamos.
+        old = {r.get("id"): r for r in out.get(acc) or [] if isinstance(r, dict)}
+        zeros = sum(1 for r in rows if not r.get("views"))
+        if rows and zeros / len(rows) > 0.8 and any((o.get("views") or 0) > 0 for o in old.values()):
+            print(f"Instagram {acc}: {zeros}/{len(rows)} publicações a 0 (falha da Meta?): mantenho os números anteriores.")
+            for r in rows:
+                o = old.get(r.get("id"))
+                if o and not r.get("views"):
+                    r.update({k: o.get(k) for k in ("views", "reach", "total_interactions", "saved", "shares", "follows", "profile_visits") if k in o})
+        out[acc] = rows
+        try:                                     # seguidores da conta (14/12/2026, para o relatório semanal)
+            f = ig_api._req("GET", ig_api.user_id(acc), acc, fields="followers_count")
+            hist = out.setdefault("followers", {}).setdefault(acc, {})
+            hist[dt.date.today().isoformat()] = f.get("followers_count")
+            for k in sorted(hist)[:-120]:
+                hist.pop(k)
+        except ig_api.IGError:
+            pass
     out["updated"] = dt.datetime.now(dt.timezone.utc).isoformat()[:16]
     json.dump(out, open(INSIGHTS, "w", encoding="utf-8"), indent=1)
 
