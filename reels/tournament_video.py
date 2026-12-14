@@ -285,6 +285,8 @@ def make():
                 print(f"Vídeos de {h}: falhou ({type(e).__name__}: {str(e)[:120]})")
                 cache[h] = []
         m = match_video(r, cache[h], set(seen["used"]))
+        if not m and rank >= 4:                                       # 14/12/2026 (Afonso): meias e finais sem vídeo do vencedor -> vídeo do derrotado
+            m = match_video(r, cache[h], set(seen["used"]), either=True)
         if not m:
             continue
         rid = f"tv-{r['id']}"
