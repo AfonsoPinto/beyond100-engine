@@ -366,6 +366,8 @@ def real(dst):
         print(f"Exemplo feito: jogo {r['id']} ({lab}, {r['date']})")
         return True
     print("Nenhum vídeo do torneio bate com um jogo do arquivo (legenda sem o apelido do vencedor ou fora de datas).")
+    for m in vids:                                                   # diagnóstico (só data e início da legenda, conteúdo público)
+        print("-", (m.get("timestamp") or "")[:10], m.get("media_product_type"), "|", re.sub(r"\s+", " ", (m.get("caption") or ""))[:110])
     return False
 
 
