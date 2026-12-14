@@ -30,6 +30,7 @@ from PIL import Image, ImageDraw
 
 from reels.rbcp_video import W, H, NAVY, DEEP, CREAM, VOLT, SOFT, SAFE_L, SAFE_R, f, fit, pill, shade, dur
 
+CAM = re.compile(r"(?:📷|📸|🎥|video(?:s)?\s*(?:by|:)|filmed\s*by|photo(?:s)?\s*(?:by|:))\s*@?([A-Za-z0-9._]{2,30})", re.I)
 AUTH_FILE = os.path.join("autorizadas", "torneios_autorizados.json")
 SEEN_FILE = os.path.join("autorizadas", "torneios_videos.json")      # vídeos já usados / jogos já tratados
 MAX_AGE_H = float(os.environ.get("TV_MAX_AGE_H") or "30")            # jogos mais antigos que isto já não são notícia
@@ -96,7 +97,7 @@ def videos(handle, sport):
             if m.get("media_type") == "VIDEO" and m.get("media_url")]
 
 
-def match_video(r, vids, used):
+def match_video(r, vids, used, either=False):
     """O vídeo do torneio deste jogo: publicado entre o dia do jogo e 2 dias depois, legenda com o apelido do vencedor,
     sem falar de transmissões. Se mais de um, o que também nomeia o adversário; depois o mais antigo (o do próprio jogo)."""
     w, l = r["p%d" % r["winner"]]["name"], r["p%d" % (3 - r["winner"])]["name"]
@@ -120,10 +121,17 @@ def match_video(r, vids, used):
             continue
         words = set(_n(cap).split())
         if not sw or sw not in words:
-            continue
+            if not (either and sl and sl in words):
+                continue
         best.append((0 if sl in words else 1, m.get("timestamp"), m))
     best.sort(key=lambda x: (x[0], x[1]))
     return best[0][2] if best else None
+
+
+def videographer(m):
+    """Quem filmou, quando a legenda do torneio o credita (📷/📸/🎥 nome): leva crédito também."""
+    x = CAM.search((m or {}).get("caption") or "")
+    return ("@" + x.group(1).rstrip(".")) if x else ""
 
 
 def sets_of(r):
@@ -148,7 +156,7 @@ def brand_layer():
     tw = d.textlength(tag, font=tf)
     d.rounded_rectangle([x + 14, TY, x + 14 + tw + 40, TY + 56], radius=28, outline=CREAM, width=3)
     d.text((x + 34 + tw / 2, TY + 28), tag, font=tf, fill=CREAM, anchor="mm")
-    d.text((SAFE_L + 4, TY + 56 + 22), f"Video: {LAYER['credit']}", font=f("Inter-SemiBold.otf", 28), fill=CREAM, anchor="lt")
+    d.text((SAFE_L + 4, TY + 56 + 22), LAYER["credit_line"], font=fit(d, LAYER["credit_line"], "Inter-SemiBold.otf", 28, SAFE_R - SAFE_L), fill=CREAM, anchor="lt")
     return im
 
 
@@ -160,7 +168,7 @@ def end_layer():
     ft = f("Inter-ExtraBold.otf", 34)
     t = f"Follow {LAYER['account']}"
     pill(d, W / 2 - (d.textlength(t, font=ft) + 40) / 2, 1010, t, VOLT, NAVY, 34)
-    d.text((W / 2, 1220), f"Video: {LAYER['credit']}", font=f("Inter-SemiBold.otf", 30), fill=SOFT, anchor="mm")
+    d.text((W / 2, 1220), LAYER["credit_line"], font=f("Inter-SemiBold.otf", 30), fill=SOFT, anchor="mm")
     return im
 
 
@@ -201,17 +209,17 @@ def render(src, dst):
     return T
 
 
-def caption(r, t, winner_handle, label):
+def caption(r, t, winner_handle, label, cam=""):
     w, l = r["p%d" % r["winner"]]["name"], r["p%d" % (3 - r["winner"])]["name"]
     who = f"{w} ({winner_handle})" if winner_handle else w
     tn = r.get("tournament") or t["match"]
     head = f"{who} wins the {tn} title 🏆" if label == "FINAL" else f"{who} beats {l} at {tn}"
-    return "\n".join([head, f"{label.title()} · {' '.join(sets_of(r))}", f"🎥 Video: {t['handle']}",
+    return "\n".join([head, f"{label.title()} · {' '.join(sets_of(r))}", f"🎥 Video: {t['handle']}" + (f" · {cam}" if cam and cam.lower() != t["handle"].lower() else ""),
                       "Follow @beyond100.tennis for the stories beyond the top 100.", "",
                       "#tennis #ATPChallenger #WTA #beyond100"])
 
 
-def _layer_for(r, t):
+def _layer_for(r, t, cam=""):
     rank, lab = round_label(r)
     try:
         date = dt.date.fromisoformat(r["date"]).strftime("%d %b %Y").upper()
@@ -220,7 +228,8 @@ def _layer_for(r, t):
     LAYER.clear()
     LAYER.update(brand="BEYOND100", tagline="The stories beyond the top 100", account="@beyond100.tennis",
                  tournament=(r.get("tournament") or t["match"]).upper(), round=lab, label=lab, credit=t["handle"],
-                 w=r["p%d" % r["winner"]]["name"], l=r["p%d" % (3 - r["winner"])]["name"], sets=sets_of(r), date=date)
+                 w=r["p%d" % r["winner"]]["name"], l=r["p%d" % (3 - r["winner"])]["name"], sets=sets_of(r), date=date,
+                 credit_line=f"Video: {t['handle']}" + (f" · {cam}" if cam and cam.lower() != t["handle"].lower() else ""))
     return rank, lab
 
 
@@ -287,7 +296,8 @@ def make():
             seen["done"].append(str(r["id"])); continue
         if not rm.ffmpeg_ok():
             print("Vídeo do torneio: ffmpeg indisponível, fica para a próxima."); return
-        _, lab = _layer_for(r, t)
+        cam = videographer(m)
+        _, lab = _layer_for(r, t, cam)
         os.makedirs(rm.DIR, exist_ok=True)
         src, dst = os.path.join("_reel", "tv_src.mp4"), os.path.join(rm.DIR, rid + ".mp4")
         os.makedirs("_reel", exist_ok=True)
@@ -310,8 +320,8 @@ def make():
             wh = None
         item = dict(id=rid, kind="tvideo", sport="tennis", gender=r.get("gender") or "men", tournament=r.get("tournament"),
                     champ=r["p%d" % r["winner"]]["name"], file=os.path.basename(dst), due=rm.iso(rm.now()), made=rm.iso(rm.now()),
-                    caption=caption(r, t, wh, lab)[:2200], posted=None, v=rm.VERSION, result=str(r["id"]), source=m.get("permalink"),
-                    tags=[x.lstrip("@") for x in (wh, h) if x], rank=rank)
+                    caption=caption(r, t, wh, lab, cam)[:2200], posted=None, v=rm.VERSION, result=str(r["id"]), source=m.get("permalink"),
+                    tags=[x.lstrip("@") for x in (wh, h, cam) if x], rank=rank)
         st["items"].append(item)
         st["done"].append(rid)
         seen["used"].append(m.get("permalink"))
@@ -348,10 +358,11 @@ def real(dst):
     vids = videos(t["handle"], "tennis")
     print(f"{t['handle']}: {len(vids)} vídeos; {len(rs)} jogos do quadro principal no arquivo")
     for r in rs:
-        m = match_video(r, vids, set())
+        m = match_video(r, vids, set()) or match_video(r, vids, set(), either=True)
         if not m:
             continue
-        _, lab = _layer_for(r, t)
+        cam = videographer(m)
+        _, lab = _layer_for(r, t, cam)
         import requests
         os.makedirs("_reel", exist_ok=True)
         src = os.path.join("_reel", "tv_src.mp4")
@@ -362,7 +373,7 @@ def real(dst):
             wh = result_card.handle_of(r["p%d" % r["winner"]]["name"])
         except Exception:
             wh = None
-        open(dst + ".txt", "w", encoding="utf-8").write(caption(r, t, wh, lab) + "\n\nVídeo original: " + (m.get("permalink") or "") + "\n")
+        open(dst + ".txt", "w", encoding="utf-8").write(caption(r, t, wh, lab, cam) + "\n\nVídeo original: " + (m.get("permalink") or "") + "\n")
         print(f"Exemplo feito: jogo {r['id']} ({lab}, {r['date']})")
         return True
     print("Nenhum vídeo do torneio bate com um jogo do arquivo (legenda sem o apelido do vencedor ou fora de datas).")
