@@ -145,9 +145,9 @@ def sets_of(r):
 # ------------------------------------------------------------------ grafismo (mesmo modelo dos Reels do RBCP)
 def brand_layer():
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    shade(im, 180, 480, 160, 0)
+    shade(im, 0, 420, 150, 0)                                         # 14/12/2026 (Afonso): sem corte visível em cima
     d = ImageDraw.Draw(im)
-    TY = 262                                                         # abaixo do nome da conta e do "Áudio original" do Instagram
+    TY = 170                                                         # 14/12/2026 (Afonso: espaço a mais em cima): logo abaixo do cabeçalho "Reels" do Instagram
     x = pill(d, SAFE_L, TY, LAYER["brand"], CREAM, NAVY, 30)
     tag = f"{LAYER['tournament']} · {LAYER['round']}"
     tf = f("Inter-ExtraBold.otf", 30)
