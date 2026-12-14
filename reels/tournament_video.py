@@ -4,7 +4,8 @@
     num vídeo que o torneio publicou no Instagram depois do jogo (legenda com o apelido do vencedor).
   - O vídeo tem prioridade sobre a foto: o post com foto desse jogo fica de fora (e o publicador segura durante TV_WAIT_H
     os posts com foto dos torneios autorizados, para dar tempo ao torneio de publicar o vídeo).
-  - Leva sempre o nosso grafismo por cima (marca, torneio e ronda, placar, crédito "Video: @torneio"), crédito na legenda
+  - Leva sempre o nosso grafismo por cima (marca, torneio e ronda, crédito "Video: @torneio"; sem placar: o vídeo pode
+    já o trazer), resultado e crédito na legenda
     e marcação do vencedor e do torneio.
   - Estes Reels podem passar o limite de 1 Reel e de 3 posts por dia (máximo TOTAL_MAX_POSTS = 5 publicações por dia na
     conta, com TV_GAP_H = 2 h entre publicações): ver reels.make.publish.
@@ -151,47 +152,6 @@ def brand_layer():
     return im
 
 
-def score_layer():
-    """Placar ao estilo de transmissão: vencedor em cima, sets em caixas (ganhos a verde-lima)."""
-    im = Image.new("RGBA", (W, 420), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    x0, x1 = SAFE_L, SAFE_R
-    lab = LAYER["label"]
-    lf = f("Inter-ExtraBold.otf", 30)
-    lw = d.textlength(lab, font=lf) + 48
-    d.rounded_rectangle([x0, 0, x0 + lw, 64], radius=18, fill=VOLT)
-    d.rectangle([x0, 40, x0 + lw, 64], fill=VOLT)
-    d.text((x0 + 24, 32), lab, font=lf, fill=NAVY, anchor="lm")
-    d.rounded_rectangle([x0, 64, x1, 344], radius=22, fill=DEEP + (235,))
-    d.rectangle([x0, 64, x0 + 40, 100], fill=DEEP + (235,))
-    sets = LAYER["sets"]
-    n = max(1, len(sets))
-    bw, gap = 96, 10
-    bx = x1 - 24 - n * bw - (n - 1) * gap
-    rows = [(LAYER["w"].upper(), [s.split("-")[0] for s in sets], True), (LAYER["l"], [s.split("-")[1] for s in sets], False)]
-    for r, (name, games, win) in enumerate(rows):
-        cy = 134 + r * 140
-        if r:
-            d.line([(x0 + 24, cy - 70), (x1 - 24, cy - 70)], fill=(36, 80, 122, 255), width=2)
-        if win:
-            d.polygon([(x0 + 26, cy - 14), (x0 + 26, cy + 14), (x0 + 46, cy)], fill=VOLT)
-        nf = fit(d, name, "InterDisplay-Black.otf" if win else "Inter-Bold.otf", 54 if win else 44, bx - x0 - 90)
-        d.text((x0 + 64, cy), name, font=nf, fill=CREAM if win else SOFT, anchor="lm")
-        for i, g in enumerate(games):
-            gx = bx + i * (bw + gap)
-            other = rows[1 - r][1][i]
-            won = g.isdigit() and other.isdigit() and int(g) > int(other)
-            d.rounded_rectangle([gx, cy - 46, gx + bw, cy + 46], radius=14, fill=VOLT if won else (36, 80, 122, 255))
-            d.text((gx + bw / 2, cy), g, font=f("InterDisplay-Black.otf", 56), fill=NAVY if won else CREAM, anchor="mm")
-    if LAYER.get("date"):
-        tx = LAYER["date"]
-        tf = f("Inter-Bold.otf", 26)
-        tw = d.textlength(tx, font=tf)
-        d.rounded_rectangle([x0 + lw + 16, 12, x0 + lw + 16 + tw + 36, 58], radius=23, fill=DEEP + (235,))
-        d.text((x0 + lw + 34, 35), tx, font=tf, fill=CREAM, anchor="lm")
-    return im
-
-
 def end_layer():
     im = Image.new("RGBA", (W, H), DEEP + (235,))
     d = ImageDraw.Draw(im)
@@ -205,26 +165,20 @@ def end_layer():
 
 
 def render(src, dst):
+    """14/12/2026 (Afonso): sem placar por cima: o vídeo do torneio pode já trazer o resultado. Só a marca, o torneio e a
+    ronda, o crédito e o cartão final; o resultado vai na legenda."""
     os.makedirs("_reel", exist_ok=True)
     brand_layer().save("_reel/tv_brand.png")
-    score_layer().save("_reel/tv_score.png")
     end_layer().save("_reel/tv_end.png")
     T = dur(src)
     e0 = max(0.0, T - 3.0)
-    s1 = min(max(4.5, T * 0.6), e0 - 0.3) if e0 > 1.5 else e0          # placar: do início até ~60% do vídeo (mín. 4,5 s)
-    y0 = 1000
-
-    def mv(a, b):
-        return (f"if(lt(t,{a}+0.35),{H}-(t-{a})/0.35*({H}-{y0}),if(gt(t,{b}-0.3),{y0}+(t-({b}-0.3))/0.3*({H}-{y0}),{y0}))")
     fc = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[v0];"
           f"[v0][1:v]overlay=0:0:enable='lt(t,{e0})'[v1];"
-          f"[v1][2:v]overlay=0:'{mv(0.4, s1)}':enable='between(t,0.4,{s1})'[v2];"
-          f"[3:v]format=rgba,fade=t=in:st={e0}:d=0.4:alpha=1[e];[v2][e]overlay=0:0:enable='gte(t,{e0})'[v]")
+          f"[2:v]format=rgba,fade=t=in:st={e0}:d=0.4:alpha=1[e];[v1][e]overlay=0:0:enable='gte(t,{e0})'[v]")
     kbps = int(min(6500, max(2500, 22e6 * 8 / max(T, 1) / 1000 - 192)))
     tmp = dst + ".part.mp4"
     inputs = ["-i", src,
               "-loop", "1", "-t", str(T), "-i", "_reel/tv_brand.png",
-              "-loop", "1", "-t", str(T), "-i", "_reel/tv_score.png",
               "-loop", "1", "-t", str(T), "-i", "_reel/tv_end.png"]
     subprocess.run(["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", fc, "-map", "[v]", "-map", "0:a?",
                     "-c:v", "libx264", "-preset", os.environ.get("TV_PRESET", "medium"), "-profile:v", "high", "-pix_fmt", "yuv420p",
