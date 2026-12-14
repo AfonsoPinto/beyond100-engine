@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read      # 14/12/2026: o relatório semanal lê a saúde dos workflows
 concurrency:
   group: update
   cancel-in-progress: false
@@ -33,9 +34,14 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_ACCESS_TOKEN_PADEL: ${{ secrets.IG_ACCESS_TOKEN_PADEL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           python ig_validate.py || echo "validação falhou (ignorado)"
           python weekly_report.py || echo "relatório falhou (ignorado)"
           python video_requests.py || echo "pedidos de vídeos falharam (ignorado)"
       - name: Save
         run: bash _engine/save_state.sh "Instagram (diário)" ig_insights.json handles.json padel/data/handles.json $(ls handles_validacao.json relatorio_semanal.md autorizadas/torneios_contactar.json handles_torneios.json 2>/dev/null)
+      - name: Alertas do site e do Instagram (14/12/2026; falha de propósito para o GitHub mandar email)
+        run: |
+          if [ -f relatorio_alertas.txt ]; then echo "ALERTAS:"; cat relatorio_alertas.txt; exit 1; fi
+          echo "Sem alertas."
