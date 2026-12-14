@@ -104,6 +104,10 @@ jobs:
           PADEL_QF: ${{ vars.PADEL_QF }}
           PADEL_SURPRISE_GAP: ${{ vars.PADEL_SURPRISE_GAP }}
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}           # 14/12/2026: vídeos dos torneios autorizados (só leitura)
+          IG_ACCESS_TOKEN_PADEL: ${{ secrets.IG_ACCESS_TOKEN_PADEL }}
+          GRAPH_HOST: ${{ vars.GRAPH_HOST }}
+          GRAPH_VERSION: ${{ vars.GRAPH_VERSION }}
         run: |
           FAST="${{ github.event.inputs.fast }}"
           if [ "$FAST" = "1" ]; then export MIN_AGE_MIN=0; echo "Atualização rápida: um jogo ATP/WTA acabou (só ESPN, 0 pedidos à API)."; fi
@@ -142,6 +146,7 @@ jobs:
           python -m padel.posts make || echo "padel: posts falharam (ignorado)"
           python -m padel.stories make || echo "padel: stories falharam (ignorado)"
           if [ "$FAST" != "1" ]; then python -m reels.rbcp_video || echo "reels RBCP: falharam (ignorado)"; fi
+          if [ "$FAST" != "1" ]; then python -m reels.tournament_video || echo "reels (vídeos dos torneios): falharam (ignorado)"; fi
           if [ "$FAST" != "1" ]; then python -m reels.make site || echo "reels: falharam (ignorado)"; else python -m reels.make site --no-render || true; fi
           if [ "$FAST" != "1" ]; then python newsletter.py || echo "newsletter: falhou (ignorado)"; fi
           python clean_links.py site || echo "links: falhou (ignorado)"
@@ -158,7 +163,7 @@ jobs:
           python -m padel.rbcp needs || echo "RBCP: lista falhou (ignorado)"
       - name: Save state (public display data only)
         run: |
-          bash _engine/save_state.sh "Update state" requeue.json tracked.json tracked_prio.json tracked_meta.json espn.json espn_rank.json espn_players.json reach.json popular.json upcoming.json live.json stats.json history.json results.json archive.json ranks.json posts.json carousels.json stories.json spend.json llm_usage.json bios.json previews_ai.json weekly_report.json news_log.json usage.json api_calls.json fixtures.json tennis_videos.json player_stats.json newsletter_state.json reels.json weeks posts photos mirror:reel_files reels_hq mirror:rbcp/photos rbcp/photos.json rbcp/done.json rbcp/needs.json rbcp/video_needs.json newsletter_img padel/data autorizadas/precisa.json autorizadas/contactar.json autorizadas/usadas.json
+          bash _engine/save_state.sh "Update state" requeue.json tracked.json tracked_prio.json tracked_meta.json espn.json espn_rank.json espn_players.json reach.json popular.json upcoming.json live.json stats.json history.json results.json archive.json ranks.json posts.json carousels.json stories.json spend.json llm_usage.json bios.json previews_ai.json weekly_report.json news_log.json usage.json api_calls.json fixtures.json tennis_videos.json player_stats.json newsletter_state.json reels.json weeks posts photos mirror:reel_files reels_hq mirror:rbcp/photos rbcp/photos.json rbcp/done.json rbcp/needs.json rbcp/video_needs.json newsletter_img padel/data autorizadas/precisa.json autorizadas/contactar.json autorizadas/usadas.json autorizadas/torneios_videos.json
       - name: "Reels 3D (Blender): pedido ao workflow próprio, depois de o cenário estar guardado"
         env:
           GH_DISPATCH_TOKEN: ${{ github.token }}
@@ -212,6 +217,9 @@ jobs:
           MAKE_WEBHOOK_STORY_URL: ${{ secrets.MAKE_WEBHOOK_STORY_URL }}
           MAKE_WEBHOOK_REEL_URL: ${{ secrets.MAKE_WEBHOOK_REEL_URL }}
           REELS_AUTO: ${{ vars.REELS_AUTO || '1' }}
+          TOTAL_MAX_POSTS: ${{ vars.TOTAL_MAX_POSTS }}
+          TV_GAP_H: ${{ vars.TV_GAP_H }}
+          TV_WAIT_H: ${{ vars.TV_WAIT_H }}
           DAY_MAX_POSTS: ${{ vars.DAY_MAX_POSTS }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}

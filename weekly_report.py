@@ -66,6 +66,22 @@ def build():
         L += ["", "Mediana de visualizações (últimas 4 semanas) por hora: " +
               ", ".join(f"{h}h {statistics.median(v):.0f} ({len(v)})" for h, v in sorted(by_h.items(), key=lambda x: (x[0] is None, x[0]))),
               "Por tipo: " + ", ".join(f"{t} {statistics.median(v):.0f} ({len(v)})" for t, v in by_t.items()), ""]
+        # 14/12/2026 (Afonso: chegar a um número ótimo de publicações por dia): alcance por publicação nos dias com mais de 3
+        # publicações (Reels dos vídeos dos torneios, até 5) contra os dias normais, últimas 4 semanas. Regra combinada: ao fim
+        # de 2 semanas com dados, se o alcance por publicação se mantiver (até -10%) propõe-se subir para 6; se cair mais de 20%, voltar a 4.
+        by_day = {}
+        for r in [r for r in rows if r["account"] == acc and now - _when(r) <= dt.timedelta(days=28)]:
+            by_day.setdefault(_when(r).date(), []).append(r)
+        big = [r.get("reach") for d_, rs in by_day.items() if len(rs) > 3 for r in rs if isinstance(r.get("reach"), (int, float))]
+        nor = [r.get("reach") for d_, rs in by_day.items() if len(rs) <= 3 for r in rs if isinstance(r.get("reach"), (int, float))]
+        nbig = sum(1 for rs in by_day.values() if len(rs) > 3)
+        if big and nor:
+            ch = (statistics.median(big) / max(1, statistics.median(nor)) - 1) * 100
+            L.append(f"Alcance por publicação (mediana, 4 semanas): dias com mais de 3 publicações {statistics.median(big):.0f} "
+                     f"({nbig} dias) vs. dias normais {statistics.median(nor):.0f} ({ch:+.0f}%). "
+                     + ("Sugestão: subir para 6 por dia (pedir OK ao Afonso)." if ch >= -10 and nbig >= 4 else
+                        "Sugestão: voltar a 4 por dia (pedir OK ao Afonso)." if ch < -20 and nbig >= 4 else "Ainda sem dados suficientes para mudar."))
+            L.append("")
         top = sorted([r for r in a if isinstance(r.get("views"), (int, float))], key=lambda r: -r["views"])
         if top:
             L.append("Melhores: " + "; ".join(f"{r['when']} {r['views']} vis. {r.get('permalink', '')}" for r in top[:3]))

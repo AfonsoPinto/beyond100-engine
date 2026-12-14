@@ -226,13 +226,13 @@ def plan(finals, st):
 def _today_lis(ts_dt): return ts_dt.astimezone(LIS).date() == now().astimezone(LIS).date()
 
 
-def sent_today(sport):
+def sent_today(sport, skip_kinds=()):
     """Reels publicados hoje (Lisboa) numa conta: automáticos (reels.json) e os que marcaste à mão no admin."""
     st = load(); n = 0
     try: manual = set(json.load(open("reel_posted_ids.json", encoding="utf-8")))
     except (OSError, ValueError): manual = set()
     for i in st["items"]:
-        if i["sport"] != sport: continue
+        if i["sport"] != sport or i.get("kind") in skip_kinds: continue
         if i.get("posted"):
             try:
                 if _today_lis(dt.datetime.strptime(i["posted"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)): n += 1
@@ -267,6 +267,28 @@ def _posts_today(sport):
         day0 = dt.datetime.combine(day, dt.time(0), LIS).timestamp()
         n = sum(1 for e in q if e.get("sent") and not e.get("skipped") and e.get("sent_ts", 0) >= day0)
     return n
+
+
+def _since_last(sport):
+    """Segundos desde a última publicação no feed dessa conta (post, carrossel ou Reel); None se não houver hoje/ontem."""
+    ts = []
+    for i in load()["items"]:
+        if i["sport"] == sport and i.get("posted") and not i.get("skipped"):
+            try: ts.append(dt.datetime.strptime(i["posted"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc))
+            except ValueError: pass
+    if sport == "tennis":
+        for fn in ("posts.json", "carousels.json"):
+            try: d = json.load(open(fn, encoding="utf-8"))
+            except (OSError, ValueError): continue
+            for e in ([e for v in d.values() for e in v] if isinstance(d, dict) else d):
+                if e.get("sent") and not e.get("skipped") and e.get("sent_at"):
+                    try: ts.append(dt.datetime.strptime(e["sent_at"][:16], "%Y-%m-%d %H:%M").replace(tzinfo=dt.timezone.utc))
+                    except ValueError: pass
+    else:
+        try: q = json.load(open("padel/data/posts.json", encoding="utf-8")).get("queue", [])
+        except (OSError, ValueError, AttributeError): q = []
+        ts += [dt.datetime.fromtimestamp(e["sent_ts"], dt.timezone.utc) for e in q if e.get("sent") and not e.get("skipped") and e.get("sent_ts")]
+    return (now() - max(ts)).total_seconds() if ts else None
 
 
 def _has_official(st, i):
@@ -317,7 +339,7 @@ def publish():
            "padel": dict(on=E("PADEL_PUBLISH", "0") == "1", a=int(E("PADEL_SEND_FROM", "9")), b=int(E("PADEL_SEND_TO", "23")), cap=int(E("PADEL_MAX_POSTS_PER_DAY", "3")))}
     h = now().astimezone(LIS).hour
     changed = False
-    order = lambda x: (x["kind"] not in ("rbcp", "rbcp_top3"), x["kind"] != "bracket", x["due"], x["gender"] != "men")   # vídeo oficial (RBCP) primeiro; depois o quadro antes do ponto; masculino primeiro
+    order = lambda x: (x["kind"] not in ("rbcp", "rbcp_top3", "tvideo"), -(x.get("rank") or 0), x["kind"] != "bracket", x["due"], x["gender"] != "men")   # vídeo oficial (RBCP) primeiro; depois o quadro antes do ponto; masculino primeiro
     for i in sorted(st["items"], key=order):
         if i.get("posted") or i.get("skipped") or i["id"] in manual: continue
         if i.get("approval") == "pending" and i["id"] not in approved:
@@ -334,12 +356,22 @@ def publish():
             print(f"reels: {i['id']} espera pela versão 3D"); continue
         c = cfg[i["sport"]]
         if not c["on"] or not (c["a"] <= h < c["b"]): continue
-        if sent_today(i["sport"]) >= 1:
-            continue                                   # no máximo 1 Reel por dia em cada conta
+        tv = i["kind"] == "tvideo"
+        if tv:
+            # 14/12/2026 (Afonso): Reels com vídeo de um torneio autorizado, do torneio do momento e com o resultado do jogo,
+            # podem passar o 1 Reel e os 3 posts do dia: máximo TOTAL_MAX_POSTS (5) publicações na conta e TV_GAP_H (2 h) entre elas
+            used = _posts_today(i["sport"]) + sent_today(i["sport"])
+            if used >= int(E("TOTAL_MAX_POSTS", "5")):
+                print(f"reels: {i['id']} espera (já saíram {used} publicações hoje, máximo {E('TOTAL_MAX_POSTS', '5')})"); continue
+            gap = _since_last(i["sport"])
+            if gap is not None and gap < float(E("TV_GAP_H", "2")) * 3600:
+                print(f"reels: {i['id']} espera (última publicação há {gap / 60:.0f} min, mínimo {E('TV_GAP_H', '2')} h)"); continue
+        elif sent_today(i["sport"], skip_kinds=("tvideo",)) >= 1:
+            continue                                   # no máximo 1 Reel por dia em cada conta (os vídeos de torneio não contam)
         used = _posts_today(i["sport"]) + sent_today(i["sport"])
         # 8/12/2026 (análise: Reels de padel com ~13x o alcance do feed): o Reel já não precisa de lugar nos 3 posts do dia
         # (continua no máximo 1 Reel por dia e conta); voltar ao antigo: REELS_IN_CAP=1
-        if E("REELS_IN_CAP", "0") == "1" and used >= c["cap"]:
+        if not tv and E("REELS_IN_CAP", "0") == "1" and used >= c["cap"]:
             print(f"reels: {i['id']} espera (já saíram {used} de {c['cap']} hoje)"); continue
         vid = f"https://beyond100tennis.com/reels/{i['file']}"
         try:
@@ -348,7 +380,14 @@ def publish():
             import ig_api, ig_status
             if ig_api.available(i["sport"]):         # 3/12/2026: API oficial da Meta
                 try:
-                    ok, msg = True, ig_api.publish_reel(i["sport"], vid, i["caption"])
+                    if i.get("tags"):
+                        try:
+                            ok, msg = True, ig_api.publish_reel(i["sport"], vid, i["caption"], user_tags=i["tags"])
+                        except ig_api.IGError as er0:   # marcação recusada (conta privada/errada): sai sem ela
+                            print(f"reels: marcação de {i['id']} recusada ({str(er0)[:80]}), publica sem ela")
+                            ok, msg = True, ig_api.publish_reel(i["sport"], vid, i["caption"])
+                    else:
+                        ok, msg = True, ig_api.publish_reel(i["sport"], vid, i["caption"])
                     i["ig_id"] = msg                 # 8/12/2026: id do Instagram para ligar às estatísticas
                 except ig_api.IGError as er:
                     ok, msg = False, str(er)
@@ -365,7 +404,7 @@ def publish():
         except Exception as e:
             print(f"reels: envio de {i['id']} falhou ({type(e).__name__})"); break
         i["posted"] = iso(now()); changed = True
-        print(f"reels: {i['id']} enviado para o Instagram ({used + 1}/{c['cap']} hoje)")
+        print(f"reels: {i['id']} enviado para o Instagram ({used + 1}/{E('TOTAL_MAX_POSTS', '5') if tv else c['cap']} hoje)")
         _reel_story(i, vid)
         break
     if changed:

@@ -120,10 +120,14 @@ def publish_story(account, image_url=None, video_url=None, user_tags=None):
     return _publish(account, cid)
 
 
-def publish_reel(account, video_url, caption, share_to_feed=True, thumb_offset_ms=1500):
-    """thumb_offset_ms: frame da capa. Sem ele a API usa o 1.º frame, que nos nossos Reels é preto (fade-in)."""
-    cid = _req("POST", f"{user_id(account)}/media", account, media_type="REELS", video_url=video_url, caption=caption or "",
-               share_to_feed="true" if share_to_feed else "false", thumb_offset=str(int(thumb_offset_ms)))["id"]
+def publish_reel(account, video_url, caption, share_to_feed=True, thumb_offset_ms=1500, user_tags=None):
+    """thumb_offset_ms: frame da capa. Sem ele a API usa o 1.º frame, que nos nossos Reels é preto (fade-in).
+    user_tags (14/12/2026): lista de nomes de conta a marcar no Reel (sem @)."""
+    p = dict(media_type="REELS", video_url=video_url, caption=caption or "",
+             share_to_feed="true" if share_to_feed else "false", thumb_offset=str(int(thumb_offset_ms)))
+    if user_tags:
+        p["user_tags"] = json.dumps([{"username": u.lstrip("@")} for u in user_tags])
+    cid = _req("POST", f"{user_id(account)}/media", account, **p)["id"]
     return _publish(account, cid)
 
 
