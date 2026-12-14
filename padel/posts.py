@@ -814,7 +814,7 @@ def make_race(q, tours, matches, rk):
     weeks = max(0, (dt.date.fromisoformat(fin["start_date"]) - now.date()).days // 7)
     photos = _ph(who, uses)[:2]
     place = place_photo(fin.get("location"))
-    if not photos and not place:
+    if not photos:                                   # 14/12/2026 (Afonso): nada sai sem foto do jogador (a foto do lugar não chega)
         return 0
     fn = f"padel-{pid}.jpg"
     feature_card.feature_card({"tags": ["RACE TO THE FINALS", f"{weeks} WEEK{'S' if weeks != 1 else ''} TO GO"], "title": f"Race to {fin.get('location') or 'the Finals'}",

@@ -178,7 +178,8 @@ def _watch_list(day):
         sc = {"atp": 3, "wta": 3, "challenger": 2}[x["tour"]] + {0: 4, 1: 3, 2: 2}.get(webapp._round_rank(x.get("round")), 0)
         if isinstance(ra, int) and isinstance(rb, int):
             sc += 1.5 if min(ra, rb) <= 100 < max(ra, rb) else 0            # top 100 contra alguém de fora: o nosso ângulo
-        sc += 1 if photo_of(a)[0] and photo_of(b)[0] else 0
+        if not (photo_of(a)[0] and photo_of(b)[0]):     # 14/12/2026 (Afonso): nada sai sem foto do jogador
+            continue
         out.append((sc, x, ra, rb))
     out.sort(key=lambda z: (-z[0], z[1].get("t") or ""))
     return out[:3]
@@ -249,7 +250,8 @@ def run(out_dir="out", force=False):
         queue.append({"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", now), "tags": tags})
         made.append(name)
 
-    finals = [r for r in _day_matches(results, day) if (r.get("round") or "").strip().lower() in ("final", "finals")]
+    _hasph = lambda r: bool(photo_of(r["p%d" % r["winner"]]["name"])[0])    # 14/12/2026 (Afonso): nada sai sem foto do jogador
+    finals = [r for r in _day_matches(results, day) if (r.get("round") or "").strip().lower() in ("final", "finals") and _hasph(r)]
     for r in finals[:MAX_FINALS]:
         sid = f"champion-{r.get('id')}"
         if force or sid not in have:
@@ -262,14 +264,14 @@ def run(out_dir="out", force=False):
         if not (isinstance(rw, int) and isinstance(rl, int)) or rl > 150:
             return 0
         return rw - rl if (rw >= 3 * rl and rw - rl >= 100) else 0
-    ups = sorted((r for r in _day_matches(results, day) if r not in finals and r.get("winner") in (1, 2) and _gap(r)), key=_gap, reverse=True)
+    ups = sorted((r for r in _day_matches(results, day) if r not in finals and r.get("winner") in (1, 2) and _gap(r) and _hasph(r)), key=_gap, reverse=True)
     if ups and (force or f"upset-{ups[0].get('id')}" not in have):
         r = ups[0]
         sid = f"upset-{r.get('id')}"
         queue = [s for s in queue if s["id"] != sid]
         img, tags = story_champion(r, title="UPSET", rnd=r.get("round") or "")
         add(sid, (img, tags))
-    rows = [r for r in _day_matches(results, day)]
+    rows = [r for r in _day_matches(results, day) if r.get("winner") in (1, 2) and _hasph(r)]     # só vencedores com foto
     sid = f"results-{day}"
     if len(rows) >= MIN_RESULTS and (force or sid not in have):
         queue = [s for s in queue if s["id"] != sid]
