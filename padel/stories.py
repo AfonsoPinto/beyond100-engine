@@ -124,14 +124,21 @@ def make(force=False):
         up = [m for m in ms if m.get("status") not in ("finished", "retired") and _utc(m) and _utc(m) > now and _utc(m).date() == now.date()
               and len(posts.team(m, "team_1")) == 2 and len(posts.team(m, "team_2")) == 2]
         up.sort(key=lambda m: (posts.rank_sum(posts.team(m, "team_1"), rk) + posts.rank_sum(posts.team(m, "team_2"), rk)))
-        pick = sorted(up[:3], key=_utc)
+        rows, sides, pick = [], [], []
+        for m in up:                                     # 14/12/2026 (Afonso): nada sai sem foto do jogador (os dois lados)
+            t = tours.get(str(m.get("tid"))) or {}
+            a, b = _side(posts.team(m, "team_1"), rk, t.get("name")), _side(posts.team(m, "team_2"), rk, t.get("name"))
+            if a.get("photo") and b.get("photo"):
+                pick.append((m, a, b))
+            if len(pick) == 3:
+                break
+        pick.sort(key=lambda z: _utc(z[0]))
+        for m, a, b in pick:
+            t = tours.get(str(m.get("tid"))) or {}
+            rows.append({"time": _utc(m).strftime("%H:%M"), "label": _label(m, t, short=True), "a": a, "b": b})
+            sides += [a, b]
+        pick = [z[0] for z in pick]
         if len(pick) >= 3:
-            rows, sides = [], []
-            for m in pick:
-                t = tours.get(str(m.get("tid"))) or {}
-                a, b = _side(posts.team(m, "team_1"), rk, t.get("name")), _side(posts.team(m, "team_2"), rk, t.get("name"))
-                rows.append({"time": _utc(m).strftime("%H:%M"), "label": _label(m, t, short=True), "a": a, "b": b})
-                sides += [a, b]
             img = sd.watch(lab(day), rows)
             pos = [(0.2 if i % 2 == 0 else 0.8, (640 + 26 + 84 + 320 * (i // 2)) / 1920) for i in range(len(sides))]
             _add(q, sid, img, {"tags": _tags(sides, pos), "expires": pick[0] and _utc(pick[0]).strftime("%Y-%m-%d %H:%M")}, sides)
@@ -147,6 +154,9 @@ def make(force=False):
             t = tours.get(str(m.get("tid"))) or {}
             W, L = posts.team(m, m["winner"]), posts.team(m, posts.other(m["winner"]))
             c = _side(W, rk, t.get("name"))
+            if not c.get("photo"):                        # 14/12/2026 (Afonso): nada sai sem foto do jogador
+                print(f"Padel story de campeão {m.get('id')}: sem foto, não sai.")
+                continue
             c.update(opp=_pair(L), opp_rank=_best(L, rk), sets=_sets(m), level=posts.level_tag(t), tournament=posts.short_name(t), date=lab(day))
             img = sd.champion(c)
             lo = {"handles": [h for h in (_handle(p) for p in L) if h]}          # 11/12/2026: os adversários também
@@ -155,16 +165,20 @@ def make(force=False):
         if sid not in have and len(done) >= 3:
             done.sort(key=lambda m: (-(m.get("round") == 1), m.get("round") or 99, posts.rank_sum(posts.team(m, m["winner"]), rk)))
             rows = []
-            for m in done[:4]:
+            for m in done:
+                if len(rows) >= 4:
+                    break
                 t = tours.get(str(m.get("tid"))) or {}
                 W, L = posts.team(m, m["winner"]), posts.team(m, posts.other(m["winner"]))
                 x = _side(W, rk, t.get("name"))
                 x.update(opp=_pair(L), opp_rank=_best(L, rk), sets=_sets(m), label=_label(m, t))
                 x["opp_h"] = [h for h in (_handle(p) for p in L) if h]
-                rows.append(x)
-            if not rows[0].get("photo"):                         # o destaque precisa de foto: o 1.º com foto passa para cima
-                k = next((i for i, r in enumerate(rows) if r.get("photo")), 0)
-                rows.insert(0, rows.pop(k))
+                if x.get("photo"):                               # 14/12/2026 (Afonso): nada sai sem foto do jogador
+                    rows.append(x)
+            if len(rows) < 2:
+                print("Padel story de resultados: menos de 2 vencedores com foto, não sai.")
+                rows = None
+        if sid not in have and len(done) >= 3 and rows:
             img = sd.results(lab(day), rows)
             pos = [(0.5, 0.26)] + [(0.12, (1130 + 70 + 160 * i) / 1920) for i in range(len(rows) - 1)]
             opp = [{"handles": r.get("opp_h") or []} for r in rows]
