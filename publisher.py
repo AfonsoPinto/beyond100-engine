@@ -677,6 +677,33 @@ def send():
             continue
         _keep.append((d, e))
     pending = _keep
+    # 14/12/2026 (Afonso): nos torneios que autorizaram os vídeos, o vídeo tem prioridade sobre a foto. O post com foto de um
+    # jogo desses espera TV_WAIT_H horas (desde que o cartão foi feito) para dar tempo ao torneio de publicar o vídeo;
+    # se o vídeo chegar, reels.tournament_video faz o Reel e tira a foto da fila; se não, a foto sai depois da espera.
+    try:
+        from reels import tournament_video as _tv
+        _tvw = float(env("TV_WAIT_H", "3")) * 3600
+        try:                                      # jogos que já têm Reel com o vídeo do torneio: a foto nunca sai (o Reel tem prioridade)
+            _tvr = {str(i.get("result")) for i in json.load(open("reels.json", encoding="utf-8")).get("items", []) if i.get("kind") == "tvideo"}
+        except (OSError, ValueError, AttributeError):
+            _tvr = set()
+        _keep = []
+        for d, e in pending:
+            if str(e.get("id")) in _tvr:
+                e["sent"], e["skipped"] = True, "vídeo do torneio"
+                print(f"Post {e.get('id')}: não sai, já há o Reel com o vídeo do torneio deste jogo.")
+                continue
+            _r = _by.get(str(e.get("id"))) if is_res(e) else None
+            _age = time.time() - (e.get("created") or 0) if e.get("created") else None
+            if _r and _age is not None and _age < _tvw and _tv.tournament_of(_r.get("tournament"), "tennis"):
+                print(f"Post {e.get('id')}: espera pelo vídeo do torneio ({_age / 3600:.1f} h de {_tvw / 3600:g} h).")
+                continue
+            _keep.append((d, e))
+        pending = _keep
+        if _tvr:
+            _save(posts)
+    except Exception as ex:
+        print("Vídeo do torneio (espera): erro", type(ex).__name__, ex)
     if not pending:
         print("Fila vazia (depois da regra de repetição).")
         return
