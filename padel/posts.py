@@ -846,13 +846,19 @@ def make_top10(q, rk):
             continue
         top = sorted([x for x in rows if (x.get("ranking") or 99) <= 10], key=lambda x: x["ranking"])
         ids = {str(x["id"]) for x in new}
-        lines = [{"left": str(x["ranking"]), "name": x.get("name"), "sub": f'{int(x.get("points") or 0):,} points',
-                  "right": f'▲{x["ranking_diff"]}' if str(x["id"]) in ids else "", "hot": str(x["id"]) in ids} for x in top[:10]]
+        import datetime, top10_card
+        lines = [{"left": x["ranking"], "name": x.get("name"), "points": f'{int(x.get("points") or 0):,}',
+                  "hot": str(x["id"]) in ids, "move": x["ranking_diff"] if str(x["id"]) in ids else None} for x in top[:10]]
         fn = f"padel-{pid}.jpg"
         nm = " & ".join(x["name"] for x in new[:2])
-        feature_card.feature_card({"tags": ["NEW IN THE TOP 10", CAT_NAME[cat].upper()], "title": "Top 10", "subtitle": f"Welcome, {nm}",
-                                   "place": None, "photos": photos, "rows": lines, "foot": "Official ranking of " + (r.get("date") or "")},
-                                  os.path.join(POSTS_DIR, fn), theme="padel")
+        try:
+            d_ = datetime.date.fromisoformat(r.get("date"))
+            dt = f"{d_.day} {d_:%b} {d_.year}"
+        except (TypeError, ValueError):
+            dt = r.get("date") or ""
+        top10_card.render({"photo": photos[0]["path"], "tags": ["NEW IN THE TOP 10", CAT_NAME[cat].upper()], "subtitle": f"Welcome, {nm}",
+                           "rows": lines, "foot": f"Official ranking of {dt} · same points, same place",
+                           "credit": photos[0].get("credit") or ""}, os.path.join(POSTS_DIR, fn), theme="padel")
         facts = {"category": cat, "date": r.get("date"), "new": [{"name": x["name"], "ranking": x["ranking"], "previous": x["ranking"] + x["ranking_diff"]} for x in new]}
         _queue(q, pid, "top10", fn, facts, photos)
         n += 1
