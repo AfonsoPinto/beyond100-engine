@@ -172,7 +172,20 @@ def render(src, dst):
     end_layer().save("_reel/tv_end.png")
     T = dur(src)
     e0 = max(0.0, T - 3.0)
-    fc = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[v0];"
+    # formato do Reel: 1080x1920 (9:16). Vídeo vertical: enche o ecrã. Vídeo horizontal, quadrado ou 4:5 (cortar tiraria a
+    # jogada dos lados): fica inteiro ao centro, com o próprio vídeo desfocado a encher o fundo.
+    try:
+        sw, sh = map(int, subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                                          "-of", "csv=p=0:s=x", src], capture_output=True, text=True).stdout.strip().split("x")[:2])
+    except ValueError:
+        sw, sh = W, H
+    if sw / max(sh, 1) <= 0.62:
+        base = f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[v0];"
+    else:
+        base = (f"[0:v]split[a][b];[a]scale={W // 4}:{H // 4}:force_original_aspect_ratio=increase,crop={W // 4}:{H // 4},"
+                f"boxblur=10:2,scale={W}:{H},eq=brightness=-0.12[bg];[b]scale={W}:-2,setsar=1[fg];"
+                f"[bg][fg]overlay=0:(H-h)/2,setsar=1[v0];")
+    fc = (base +
           f"[v0][1:v]overlay=0:0:enable='lt(t,{e0})'[v1];"
           f"[2:v]format=rgba,fade=t=in:st={e0}:d=0.4:alpha=1[e];[v1][e]overlay=0:0:enable='gte(t,{e0})'[v]")
     kbps = int(min(6500, max(2500, 22e6 * 8 / max(T, 1) / 1000 - 192)))
@@ -325,7 +338,40 @@ def test(dst, src=None):
     print(caption(r, {"handle": "@knoxchallenger", "match": "Knoxville"}, "@abdullahshelbayhh", round_label(r)[1]))
 
 
+def real(dst):
+    """Exemplo com um vídeo verdadeiro de um torneio autorizado (para o Afonso aprovar): procura no arquivo os jogos do
+    torneio, sem limite de idade, e usa o primeiro vídeo publicado pelo torneio que bata com um deles."""
+    t = authorised("tennis")[0]
+    arc = _load("archive.json", []) or __import__("result_card").load_results()
+    rs = [r for r in arc if r.get("winner") in (1, 2) and not is_qual(r) and tournament_of(r.get("tournament"), "tennis")]
+    rs.sort(key=lambda r: (-round_label(r)[0], r.get("date") or ""))
+    vids = videos(t["handle"], "tennis")
+    print(f"{t['handle']}: {len(vids)} vídeos; {len(rs)} jogos do quadro principal no arquivo")
+    for r in rs:
+        m = match_video(r, vids, set())
+        if not m:
+            continue
+        _, lab = _layer_for(r, t)
+        import requests
+        os.makedirs("_reel", exist_ok=True)
+        src = os.path.join("_reel", "tv_src.mp4")
+        open(src, "wb").write(requests.get(m["media_url"], timeout=300).content)
+        render(src, dst)
+        try:
+            import result_card
+            wh = result_card.handle_of(r["p%d" % r["winner"]]["name"])
+        except Exception:
+            wh = None
+        open(dst + ".txt", "w", encoding="utf-8").write(caption(r, t, wh, lab) + "\n\nVídeo original: " + (m.get("permalink") or "") + "\n")
+        print(f"Exemplo feito: jogo {r['id']} ({lab}, {r['date']})")
+        return True
+    print("Nenhum vídeo do torneio bate com um jogo do arquivo (legenda sem o apelido do vencedor ou fora de datas).")
+    return False
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "real":
+        sys.exit(0 if real(sys.argv[2]) else 1)
     if len(sys.argv) > 2 and sys.argv[1] == "test":
         test(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
     else:
