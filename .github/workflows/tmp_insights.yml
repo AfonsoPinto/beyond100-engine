@@ -19,8 +19,23 @@ jobs:
           GRAPH_VERSION: ${{ vars.GRAPH_VERSION }}
         run: |
           python - <<'PY'
-          import ig_weekly
-          rows = ig_weekly.insights("tennis")
-          for r in rows[:4] + rows[-2:]:
-              print("ROW", r["when"], r.get("views"), r.get("reach"), r.get("total_interactions"))
+          import ig_weekly, ig_api, datetime as dt, statistics
+          for acc in ("tennis", "padel"):
+              rows = ig_weekly.insights(acc)
+              uid = ig_api.user_id(acc)
+              f = ig_api._req("GET", uid, acc, fields="followers_count,media_count")
+              print("CONTA", acc, f.get("followers_count"), "seguidores", f.get("media_count"), "publicações")
+              now = dt.datetime.now()
+              for w in range(6):
+                  a, b = now - dt.timedelta(days=7 * (w + 1)), now - dt.timedelta(days=7 * w)
+                  rs = [r for r in rows if a <= dt.datetime.strptime(r["when"], "%Y-%m-%d %H:%M") < b]
+                  v = [r.get("views") or 0 for r in rs]
+                  print("SEMANA", acc, w, len(rs), "posts", sum(v), "vis", sum(r.get("reach") or 0 for r in rs), "alc", sum(r.get("total_interactions") or 0 for r in rs), "int", sum(r.get("follows") or 0 for r in rs), "seg", "med", statistics.median(v) if v else 0)
+              for t in ("FEED", "REELS"):
+                  v = [r.get("views") or 0 for r in rows if r.get("type") == t]
+                  print("TIPO", acc, t, len(v), statistics.median(v) if v else 0)
+              bym = {}
+              for r in rows:
+                  bym.setdefault(r.get("media_type"), []).append(r.get("views") or 0)
+              print("MEDIA", acc, {k: (len(x), statistics.median(x)) for k, x in bym.items()})
           PY
