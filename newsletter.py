@@ -195,8 +195,8 @@ def _assets(d, out=NL_DIR):
 
 def _padel_cover(d, out, big=None):
     """Capa do padel para os convites do site (/newsletter/cover-padel.jpg), 10/11/2026: os campeões de padel da semana.
-    Com foto boa (licenciada, filtro dos posts) dos DOIS jogadores do par: foto dividida ao meio. Senão: capa desenhada com os
-    nomes e o resultado. Sem campeões de padel na semana: não há ficheiro e o site mostra a capa fixa "The padel week"."""
+    Com foto boa (licenciada, filtro dos posts) dos DOIS jogadores do par: foto dividida ao meio. Sem fotos: não há capa
+    (15/12/2026, Afonso: sem fotografia não sai nada). Sem campeões de padel na semana: não há ficheiro e o site mostra a capa fixa "The padel week"."""
     from PIL import Image, ImageDraw
     import modern_cards as mc
     fp_out = os.path.join(out, "cover-padel.jpg")
@@ -219,6 +219,9 @@ def _padel_cover(d, out, big=None):
                 break
     except Exception:
         pass
+    if not photos:                                              # 15/12/2026 (Afonso): sem fotografia não sai capa (nem desenhada)
+        print("Newsletter: nenhum par campeão com foto livre dos dois jogadores: sem capa de padel.")
+        return False
     top = top or pc[0]
     img = Image.new("RGBA", (W_, H_), P["bg"] + (255,))
     if photos:
