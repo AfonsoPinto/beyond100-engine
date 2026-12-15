@@ -22,7 +22,13 @@ const EDIT_FILES = {            // ficheiros que o admin pode ler e gravar
   "photos/photographers.json": "names",
   "padel/photos/photographers.json": "names",
 };
-const READ_FILES = ["results.json", "categorias_faltam.json", "categorias_torneios.json", "posts.json", "carousels.json", "stats.json", "spend.json", "news_log.json", "usage.json", "api_calls.json", "padel/data/posts.json", "padel/data/state.json", "padel/photos/scan_log.json", "photos/inbox_log.json", "padel/photos/inbox_log.json", "gsc.json", "popular.json", "reach.json", "photos/handles_cache.json", "espn_rank.json", "newsletter_state.json", "reels.json", "ig_status.json", "weekly_report.json", "llm_usage.json", "ig_comments.json", "ig_insights.json", "ig_engage.json"];
+const READ_FILES = ["results.json", "categorias_faltam.json", "categorias_torneios.json", "posts.json", "carousels.json", "stats.json", "spend.json", "news_log.json", "usage.json", "api_calls.json", "padel/data/posts.json", "padel/data/state.json", "padel/photos/scan_log.json", "photos/inbox_log.json", "padel/photos/inbox_log.json", "gsc.json", "popular.json", "reach.json", "photos/handles_cache.json", "espn_rank.json", "newsletter_state.json", "reels.json", "ig_status.json", "weekly_report.json", "llm_usage.json", "ig_comments.json", "ig_insights.json", "ig_engage.json",
+  // 15/12/2026: painel v2 (autorizados, stories, Content Pool só metadados, newsletter e histórico do padel)
+  "newsletter_padel_state.json", "padel/data/history/state.json", "stories.json", "padel/data/stories.json",
+  "autorizadas/lista.json", "autorizadas/contactados.json", "autorizadas/contactar.json", "autorizadas/respostas.json",
+  "autorizadas/pedidos.json", "autorizadas/torneios_autorizados.json", "autorizadas/precisa.json", "autorizadas/registo.json",
+  "autorizadas/avisos_collab.json", "autorizadas/handles_novos.json", "autorizadas/contactar_fix.json",
+  "rbcp/photos.json", "rbcp/video_inbox.json", "rbcp/needs.json", "rbcp/video_needs.json", "rbcp/done.json"];
 const WORKFLOWS = {             // workflow -> inputs permitidos
   "update.yml": ["checks", "min_age"],
   "photo_inbox.yml": ["sport", "url_b64", "credit", "fallback", "dry", "replace"],
