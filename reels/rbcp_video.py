@@ -62,11 +62,14 @@ def brand_layer():
     """Sempre visível, em cima: marca, torneio e o crédito logo por baixo (termos 4.6 a: crédito junto ao conteúdo e legível;
     2/12/2026: em baixo ficava tapado pelos botões do Instagram)."""
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    shade(im, 180, 480, 160, 0)
+    shade(im, 0, 420, 150, 0)                                       # 15/12/2026 (Afonso): igual aos Reels aprovados (sem faixa cortada)
     d = ImageDraw.Draw(im)
-    TY = 262                                                       # abaixo do nome da conta e do "Áudio original" do Instagram
+    TY = 170                                                       # 15/12/2026: mesma altura dos Reels dos torneios e dos highlights
     x = pill(d, SAFE_L, TY, "BEYOND PADEL", CREAM, NAVY, 30)
-    tag = f"{FINALS['tournament']} · {FINALS.get('tag', 'FINALS')}"
+    kind = FINALS.get('tag', 'FINALS')
+    if kind == "FINALS" and FINALS['tournament'].upper().endswith("FINALS"):
+        kind = "FINAL DAY"                                         # evita "BARCELONA FINALS · FINALS"
+    tag = f"{FINALS['tournament']} · {kind}"
     tf = f("Inter-ExtraBold.otf", 30)
     while d.textlength(tag, font=tf) + 40 > SAFE_R - (x + 14) and tf.size > 20:
         tf = f("Inter-ExtraBold.otf", tf.size - 2)
