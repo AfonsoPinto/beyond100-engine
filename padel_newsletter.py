@@ -164,7 +164,7 @@ def _render(d, hero):
     rr = (d["race"].get("men") or {}).get("rows") or []
     if rr:
         srt = sorted(rr, key=lambda x: x["ranking"])
-        rows += _h2("Race to the Finals", "TOP 8 PAIRS QUALIFY", SKY)
+        rows += _h2("Race to the Finals", "TOP 8 QUALIFY", SKY)
         it = ""
         for i, x in enumerate(srt[5:10]):
             inside = x["ranking"] <= 8
