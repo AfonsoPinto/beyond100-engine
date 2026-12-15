@@ -71,6 +71,20 @@ def handle(name, sport):
     return h if re.fullmatch(r"@[A-Za-z0-9._]{1,30}", h or "") else None
 
 
+def collaborators(usernames, sport):
+    """15/12/2026: das contas marcadas num post, as que nos autorizaram (jogadores em lista.json e torneios em
+    torneios_autorizados.json) — vão como colaboradores do post."""
+    ok = {(e.get("handle") or "").lstrip("@").lower() for e in _load("lista.json", []) if (e.get("sport") or "tennis") == sport}
+    ok |= {(t.get("handle") or "").lstrip("@").lower() for t in _load("torneios_autorizados.json", []) if (t.get("sport") or "tennis") == sport}
+    ok.discard("")
+    out = []
+    for u in usernames or []:
+        u = (u.get("username") if isinstance(u, dict) else u or "").lstrip("@")
+        if u and u.lower() in ok and u not in out:
+            out.append(u)
+    return out[:3]
+
+
 def photo(name, sport, repeat_days=10):
     """(caminho, crédito) da foto autorizada usada há mais tempo; None se não houver nenhuma utilizável
     (nenhuma guardada, ou todas usadas há menos de repeat_days dias)."""

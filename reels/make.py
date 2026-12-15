@@ -382,7 +382,11 @@ def publish():
                 try:
                     if i.get("tags"):
                         try:
-                            ok, msg = True, ig_api.publish_reel(i["sport"], vid, i["caption"], user_tags=i["tags"])
+                            import authorised as _au
+                            _col = _au.collaborators(i["tags"], i["sport"]) if i.get("kind") == "tvideo" else []
+                            ok, msg = True, ig_api.publish_reel(i["sport"], vid, i["caption"], user_tags=i["tags"], collaborators=_col)
+                            if ig_api.LAST_COLLAB:
+                                i["collab"] = ig_api.LAST_COLLAB
                         except ig_api.IGError as er0:   # marcação recusada (conta privada/errada): sai sem ela
                             print(f"reels: marcação de {i['id']} recusada ({str(er0)[:80]}), publica sem ela")
                             ok, msg = True, ig_api.publish_reel(i["sport"], vid, i["caption"])

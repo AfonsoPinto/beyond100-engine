@@ -95,11 +95,28 @@ def _publish(account, cid):
     return _req("POST", f"{user_id(account)}/media_publish", account, creation_id=cid).get("id")
 
 
-def publish_image(account, image_url, caption, user_tags=None):
+def _with_collab(account, p, collaborators):
+    """15/12/2026 (Afonso: "boa ideia"): posts em colaboração com os jogadores e torneios que nos autorizaram — o post
+    aparece também no perfil deles quando aceitam o convite. Máx. 3 contas. Se a Meta recusar o convite (conta privada,
+    errada ou sem colaborações), o post sai sem ele."""
+    cols = [c.lstrip("@") for c in (collaborators or []) if c][:3]
+    if cols and os.environ.get("COLLAB", "1") == "1":
+        try:
+            return _req("POST", f"{user_id(account)}/media", account, **p, collaborators=json.dumps(cols))["id"], cols
+        except IGError as e:
+            print(f"Colaboração recusada ({', '.join(cols)}): {str(e)[:120]}; publica sem ela.")
+    return _req("POST", f"{user_id(account)}/media", account, **p)["id"], []
+
+
+LAST_COLLAB = []                                  # colaboradores convidados no último post (para registo)
+
+
+def publish_image(account, image_url, caption, user_tags=None, collaborators=None):
+    global LAST_COLLAB
     p = {"image_url": image_url, "caption": caption or ""}
     if user_tags:
         p["user_tags"] = user_tags
-    cid = _req("POST", f"{user_id(account)}/media", account, **p)["id"]
+    cid, LAST_COLLAB = _with_collab(account, p, collaborators)
     return _publish(account, cid)
 
 
@@ -120,14 +137,15 @@ def publish_story(account, image_url=None, video_url=None, user_tags=None):
     return _publish(account, cid)
 
 
-def publish_reel(account, video_url, caption, share_to_feed=True, thumb_offset_ms=1500, user_tags=None):
+def publish_reel(account, video_url, caption, share_to_feed=True, thumb_offset_ms=1500, user_tags=None, collaborators=None):
     """thumb_offset_ms: frame da capa. Sem ele a API usa o 1.º frame, que nos nossos Reels é preto (fade-in).
     user_tags (14/12/2026): lista de nomes de conta a marcar no Reel (sem @)."""
     p = dict(media_type="REELS", video_url=video_url, caption=caption or "",
              share_to_feed="true" if share_to_feed else "false", thumb_offset=str(int(thumb_offset_ms)))
     if user_tags:
         p["user_tags"] = json.dumps([{"username": u.lstrip("@")} for u in user_tags])
-    cid = _req("POST", f"{user_id(account)}/media", account, **p)["id"]
+    global LAST_COLLAB
+    cid, LAST_COLLAB = _with_collab(account, p, collaborators)
     return _publish(account, cid)
 
 
