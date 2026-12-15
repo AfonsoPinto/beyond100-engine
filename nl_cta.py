@@ -17,9 +17,12 @@ import re
 esc = html.escape
 
 
-def form_url():
+def form_url(sport="tennis"):
     url = (os.environ.get("NEWSLETTER_URL") or "").strip()
     user = re.sub(r"[^A-Za-z0-9_-]", "", os.environ.get("NEWSLETTER_USER") or "")
+    puser = re.sub(r"[^A-Za-z0-9_-]", "", os.environ.get("NEWSLETTER_PADEL_USER") or "")
+    if sport == "padel" and puser and padel_live():               # 15/12/2026: lista própria do padel (a partir do arranque)
+        return f"https://buttondown.com/api/emails/embed-subscribe/{puser}"
     if user and not url:
         url = f"https://buttondown.com/api/emails/embed-subscribe/{user}"
     return url if url.startswith("https://") else ""
@@ -27,14 +30,22 @@ def form_url():
 
 SUB = "Every Sunday: the week's champions, upsets and biggest climbers beyond the top 100. One email, two minutes."
 SUB_PADEL = "Every Sunday: padel champions, the Race to the Finals and the best of tennis beyond the top 100. One email, two minutes."
+SUB_PADEL_OWN = "Every Sunday: Premier Padel and FIP champions, upsets and the Race to the Finals. One email, two minutes."
+
+
+def padel_live():
+    """A newsletter de padel própria arranca a PADEL_NL_START (por omissão 3/1/2027, 1.º domingo de janeiro) e só com a conta dela."""
+    import datetime as _dt
+    start = os.environ.get("PADEL_NL_START") or "2027-01-03"
+    return bool(os.environ.get("NEWSLETTER_PADEL_USER")) and _dt.date.today().isoformat() >= start
 
 
 def inline(title, sub=None, sport="tennis"):
     """Cartão para o meio da página. title já vem com o contexto da página (ex.: "Follow Yosuke Watanuki's season")."""
-    url = form_url()
+    url = form_url(sport)
     if not url:
         return ""
-    sub = sub or (SUB_PADEL if sport == "padel" else SUB)
+    sub = sub or ((SUB_PADEL_OWN if padel_live() else SUB_PADEL) if sport == "padel" else SUB)
     return (f'<section class="nlc{" padel" if sport == "padel" else ""}" data-nl>'
             + (f'<a class="nlc-cov" href="/newsletter/latest.html" aria-label="See last week\'s issue"><img src="/newsletter/cover-padel.jpg" alt="" width="150" height="172" loading="lazy" '
                f'onerror="this.parentNode.classList.add(\'nlc-ty\');this.remove()"><b>The<br>padel<br><i>week</i></b><span>Every Sunday</span></a>' if sport == "padel" else
@@ -112,7 +123,7 @@ _TXT = {
 
 def slide(sport="tennis"):
     """CSS + cartão que sobe + script (vai no fim de todas as páginas; ele próprio decide se aparece)."""
-    url = form_url()
+    url = form_url(sport)
     if not url:
         return ""
     import json
