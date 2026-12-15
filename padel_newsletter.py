@@ -203,6 +203,10 @@ def _render(d, hero):
 
 
 def main():
+    import nl_cta
+    if not nl_cta.padel_live() and os.environ.get("NEWSLETTER_FORCE") != "1":
+        print("Newsletter padel: ainda não arrancou (PADEL_NL_START / NEWSLETTER_PADEL_USER).")
+        return
     d = week_data()
     os.makedirs("site/newsletter", exist_ok=True)
     hero = ""

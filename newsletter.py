@@ -403,7 +403,8 @@ def render(d, assets=None):
         pit.append((_avatar("", "8", SKY), "Race to the Finals", esc(f"Top 8 pairs qualify · on the bubble: {bub}"), _chip("Race", "#173f61", CREAM)))
     for t in d["next_p"][:3]:
         pit.append((f'<div style="width:48px;text-align:center">{_date(t.get("start_date"))}</div>', esc(t.get("name")), esc(t.get("location") or ""), _chip("Next", "#173f61", CREAM)))
-    if pit and not os.environ.get("BUTTONDOWN_PADEL_API_KEY"):          # quando o padel tiver newsletter própria, sai daqui
+    import nl_cta
+    if pit and not (os.environ.get("BUTTONDOWN_PADEL_API_KEY") and nl_cta.padel_live()):   # quando o padel tiver newsletter própria, sai daqui
         rows += _h2("Padel", "BEYOND PADEL", SKY)
         rows += _panel("".join(_item(a, b, c, r, f"{SITE}/padel/", i == len(pit) - 1) for i, (a, b, c, r) in enumerate(pit)), "#0b2740", "#1d4466")
     if d["next_t"]:

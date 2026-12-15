@@ -89,6 +89,7 @@ jobs:
           PREVIEW_MAX_PER_DAY: ${{ vars.PREVIEW_MAX_PER_DAY }}
           PREVIEW_H2H: ${{ vars.PREVIEW_H2H }}
           NEWSLETTER_USER: ${{ vars.NEWSLETTER_USER }}
+          NEWSLETTER_PADEL_USER: ${{ vars.NEWSLETTER_PADEL_USER }}
           BUTTONDOWN_API_KEY: ${{ secrets.BUTTONDOWN_API_KEY }}
           BUTTONDOWN_PADEL_API_KEY: ${{ secrets.BUTTONDOWN_PADEL_API_KEY }}
           RISING_ENABLED: ${{ vars.RISING_ENABLED }}
