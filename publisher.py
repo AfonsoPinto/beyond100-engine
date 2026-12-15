@@ -580,7 +580,14 @@ def send():
                 try:
                     tags = _user_tags(_tag(e)) or None
                     try:
-                        mid = ig_api.publish_image("tennis", url, _caption(e), tags)
+                        import authorised as _au
+                        _col = _au.collaborators(json.loads(tags) if isinstance(tags, str) else tags, "tennis")
+                    except Exception:
+                        _col = []
+                    try:
+                        mid = ig_api.publish_image("tennis", url, _caption(e), tags, collaborators=_col)
+                        if ig_api.LAST_COLLAB:
+                            e["collab"] = ig_api.LAST_COLLAB
                     except ig_api.IGError as er0:          # identificação recusada (perfil privado/errado): sai sem ela
                         if not tags:
                             raise

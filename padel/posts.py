@@ -1162,7 +1162,14 @@ def send():
             if ig_api.available("padel"):           # 3/12/2026: API oficial da Meta (token IG_ACCESS_TOKEN_PADEL)
                 try:
                     try:
-                        ok, msg = True, ig_api.publish_image("padel", img, caption(e), _tags or None)
+                        try:
+                            import authorised as _au
+                            _col = _au.collaborators(json.loads(_tags) if isinstance(_tags, str) else _tags, "padel")
+                        except Exception:
+                            _col = []
+                        ok, msg = True, ig_api.publish_image("padel", img, caption(e), _tags or None, collaborators=_col)
+                        if ig_api.LAST_COLLAB:
+                            e["collab"] = ig_api.LAST_COLLAB
                     except ig_api.IGError as er0:       # identificação recusada (perfil privado/errado): sai sem ela
                         if not _tags:
                             raise
