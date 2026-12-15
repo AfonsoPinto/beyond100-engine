@@ -367,6 +367,14 @@ def make():
                  "losers": [{"name": p.get("name"), "country": p.get("nationality"), "ranking": rk.get(str(p.get("id")))} for p in L],
                  "score": " ".join(f"{a}-{b}" for a, b in sets), "seed_winners": info["seed_w"] or None, "seed_losers": info["seed_l"] or None,
                  "reasons": info["why"], "winners_pre_match_chance_pct_elo_estimate": info.get("elo_w"), "photo_of": next((p.get("name") for p in W if p.get("id") == ph["pid"]), None)}
+        try:                                          # 15/12/2026: histórico da API desde 2018 (confrontos e títulos de carreira)
+            from padel import career
+            hh = career.h2h(W, L, before=m.get("played_at"))
+            if hh:
+                facts["head_to_head_before_this_match"] = {"winners_won": hh["a"], "losers_won": hh["b"], "since_year": hh["since"]}
+            facts["winners_career_titles_in_our_data_since_2018"] = {p.get("name"): (career.career(p.get("id")) or {}).get("titles", 0) for p in W}
+        except Exception as ex:
+            print("Padel carreira: erro", type(ex).__name__, ex)
         q["queue"].append({"id": f"r-{mid}", "kind": "result", "score": info["score"], "created": time.time(), "image": fn,
                            **({"variants": dict(_vs, C=fn)} if _vs else {}),
                            "facts": facts, "sent": False, "players": [str(p.get("id")) for p in W + L], "photo_pids": [str(ph["pid"])],

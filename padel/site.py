@@ -2410,6 +2410,14 @@ def page_player_v2(db, pid, p):
     if done:
         cards.append(pu.stat_card("Matches we tracked", f"{w}-{len(done) - w}", f"{round(100 * w / len(done))}% won"))
         cards.append(pu.stat_card("Titles", f"{titles}", f"from {finals} final{'s' if finals != 1 else ''}"))
+    try:                                                     # 15/12/2026: carreira desde 2018 (histórico da API)
+        from padel import career
+        cr = career.career(pid)
+        if cr and cr["won"] + cr["lost"] > len(done):
+            cards.append(pu.stat_card(f"Career since {cr['since']}", f"{cr['titles']} title{'s' if cr['titles'] != 1 else ''}",
+                                      f"{cr['finals']} final{'s' if cr['finals'] != 1 else ''} · {cr['won']}-{cr['lost']} won-lost"))
+    except Exception as ex:
+        print("Padel carreira (site):", type(ex).__name__, ex)
     if cards:
         sidebar += f'<div class="pv-two">{"".join(cards)}</div>'
     lv = {}
