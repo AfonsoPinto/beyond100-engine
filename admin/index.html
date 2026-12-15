@@ -217,6 +217,7 @@ async function tenisPosts(){
   reelsWire("tennis",tenisPosts)}
 
 async function newsletter(){
+  if(sport==="padel")return newsletterPadel();
   const [sf,runs]=await Promise.all([readFile("newsletter_state.json").catch(()=>({data:{}})),api("runs").catch(()=>[])]);
   const S=sf.data||{},sm=S.summary||{},L=lisbonNow();
   const d=new Date(L.day+"T12:00:00Z"),toSun=(7-d.getUTCDay())%7,sun=new Date(d.getTime()+toSun*864e5),sunTxt=sun.toLocaleDateString("pt-PT",{weekday:"long",day:"numeric",month:"long"});
@@ -234,15 +235,32 @@ async function newsletter(){
   <div class="card" style="padding:0;overflow:hidden"><iframe src="/newsletter/latest.html" title="Pré-visualização" style="width:100%;height:1100px;border:0;display:block;background:#03110c"></iframe></div>`;
   $("#nlTest").onclick=async e=>{e.target.disabled=true;try{await api("run",{method:"POST",body:{workflow:"newsletter.yml",inputs:{}}});toast("A criar o rascunho de teste (1–2 min)…")}catch(err){toast(err.message,true);e.target.disabled=false}}}
 
+async function newsletterPadel(){
+  // 15/12/2026: newsletter própria do padel (conta Buttondown "Beyond Padel"), arranca a 3/1/2027
+  const sf=await readFile("newsletter_padel_state.json").catch(()=>({data:{}}));
+  const S=sf.data||{},sm=S.summary||{},START="2027-01-03",L=lisbonNow(),live=L.day>=START;
+  const tile=(v,k,sub,bg,fg)=>`<div class="card" style="flex:1;min-width:140px;background:${bg||"var(--card)"};${fg?"color:"+fg+";border-color:"+bg:""}"><div style="font:800 34px/1 system-ui">${v}</div><div style="font-weight:700;margin-top:6px">${k}</div><div style="font-size:13px;opacity:.75">${sub}</div></div>`;
+  $("#main").innerHTML=`<div class="row" style="align-items:stretch">
+    ${tile(S.subscribers??"—","inscritos",S.key?"lista Beyond Padel":"ainda sem dados (começa a 3/1)","#d9f23d","#0e3a2d")}
+    ${tile(S.week?"Semana "+S.week:"—","última gerada",S.built_at?"às "+esc(fmtTs(S.built_at.replace(" ","T")+"Z")):"ainda não gerada")}
+    ${tile(S.draft?esc(S.draft.replace(/^\d{4}-W/,"Semana ")):"—",S.sent?"última enviada":"último rascunho",S.draft_at?esc(fmtTs(S.draft_at.replace(" ","T")+"Z")):"nenhum ainda")}</div>
+  <div class="card"><h3>Como funciona</h3><p class="mut">${live?"Ativa.":"<b>Arranca no domingo 3 de janeiro de 2027.</b> Até lá o padel continua como secção da newsletter de ténis e os formulários das páginas de padel inscrevem na lista do ténis."}
+    Lista própria no Buttondown (conta grátis "Beyond Padel", utilizador beyondpadel). Ao domingo a partir das 19h é <b>enviada sozinha</b>; fica em rascunho se a semana tiver menos de 20 jogos ou nenhum campeão. Sem FIP Bronze. A capa só sai com foto livre dos dois campeões (sem foto, só texto).</p>
+    <p class="mut">Esta semana: ${sm.matches??"—"} jogos · ${sm.champions??"—"} campeões · ${sm.upsets??"—"} surpresas.</p>
+    <div class="row"><a href="https://buttondown.com/emails" target="_blank" rel="noopener"><button>Abrir o Buttondown ↗</button></a><a href="https://buttondown.com/beyondpadel" target="_blank" rel="noopener"><button>Página de inscrição ↗</button></a>${live?`<a href="/newsletter/padel.html" target="_blank" rel="noopener"><button>Abrir em ecrã inteiro ↗</button></a>`:""}</div></div>
+  ${live?`<div class="card" style="padding:0;overflow:hidden"><iframe src="/newsletter/padel.html" title="Pré-visualização" style="width:100%;height:1100px;border:0;display:block;background:#03101c"></iframe></div>`:""}`}
+
 async function padelEstado(){
-  const [st,runs]=await Promise.all([readFile("padel/data/state.json").catch(()=>({data:{}})),api("runs").catch(()=>[])]);
+  const [st,runs,hs]=await Promise.all([readFile("padel/data/state.json").catch(()=>({data:{}})),api("runs").catch(()=>[]),readFile("padel/data/history/state.json").catch(()=>({data:{}}))]);
+  const H=hs.data||{};
   if(!cache.vars){cache.vars=await api("vars").catch(()=>({}))}
   const V=cache.vars||{},on=["1","true","yes","on"].includes(String(V.PADEL_PUBLISH||"").toLowerCase());
   const S=st.data||{},rd=S.req_by_day||{},days=Object.keys(rd).sort().slice(-7);
   const reqs=days.length?`<table>${days.map(d=>`<tr><td>${esc(d)}</td><td style="text-align:right">${rd[d]} pedidos</td></tr>`).join("")}</table>`:'<p class="mut">Sem dados.</p>';
   const lastlog=(S.last_log||[]).map(x=>`<div class="mut">${esc(Array.isArray(x)?x.join(" → "):String(x))}</div>`).join("");
   $("#main").innerHTML=pubCard("padel","@beyond100.padel",on,`Muda em Definições → Padel (PADEL_PUBLISH). Só saem jogos com foto livre de um dos vencedores: Premier Padel e FIP Platinum/Gold a partir dos quartos, FIP Silver a partir das meias, e surpresas. Máximo ${esc(V.PADEL_MAX_POSTS_PER_DAY||"3")} resultados por dia (${esc(V.PADEL_FIP_MAX_PER_DAY||"2")} nos dias só com FIP).`,"/padel/index.html")
-    +`<div class="card"><h3>Quota da Padel API (limite 2000/dia)</h3>${reqs}${lastlog?`<details><summary class="mut">Últimos pedidos</summary>${lastlog}</details>`:""}</div>`+runsCard(runs)}
+    +`<div class="card"><h3>Quota da Padel API (limite 2000/dia)</h3>${reqs}${lastlog?`<details><summary class="mut">Últimos pedidos</summary>${lastlog}</details>`:""}</div>`
+    +`<div class="card"><h3>Histórico desde 2018</h3><p class="mut">Torneios por ler: <b>${H.left??"—"}</b> · pedidos na última atualização: ${H.last_requests??"—"} (máx. 30 por atualização, à parte da quota acima). A API publica os quadros antigos até 24/12 (FIP) e 31/12 (World Padel Tour); o que for lido antes volta a ser lido uma vez depois de 1/1. Serve para "Career since 2018" nas fichas e confrontos diretos nas legendas. FIP Bronze: só no site e nos contactos.</p></div>`+runsCard(runs)}
 
 async function padelPosts(){
   const q=await readFile("padel/data/posts.json").catch(()=>({data:null}));
