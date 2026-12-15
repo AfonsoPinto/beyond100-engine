@@ -24,6 +24,11 @@ KEEP = ("id", "category", "round", "round_name", "played_at", "winner", "score",
 
 
 class HistApi(fetch.Api):
+    def __init__(self):
+        super().__init__()
+        # 15/12/2026: corre logo a seguir ao padel.fetch; sem esta folga o 1.º pedido passava o limite de 10/min (429 e pausa)
+        self.last = time.time() + 60 - fetch.GAP_S
+
     def get(self, path, **params):
         if self.n >= HIST_REQ:
             raise fetch.Budget("teto do histórico nesta execução")
