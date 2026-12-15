@@ -79,9 +79,9 @@ def week_data(today=None, start=None):
     tours = _load("padel/data/tournaments.json", {})
     pchamps = []
     try:
-        from padel.fetch import load_matches
+        from padel.fetch import load_matches, content_matches
         ties = {}
-        for m in load_matches().values():
+        for m in content_matches(load_matches().values(), tours):
             if m.get("round") == 1 and m.get("winner") in ("team_1", "team_2") and start <= (m.get("played_at") or "") <= end:
                 t = tours.get(str(m.get("tid"))) or {}
                 tie = m.get("tie")

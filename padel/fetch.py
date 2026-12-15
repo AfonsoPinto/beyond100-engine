@@ -9,7 +9,9 @@ import requests
 
 BASE = "https://padelapi.org/api"
 DATA = os.path.join(os.path.dirname(__file__), "data")
-LEVELS = "major,p1,p2,finals,fip_platinum,fip_gold,fip_silver"
+LEVELS = "major,p1,p2,finals,fip_platinum,fip_gold,fip_silver,fip_bronze"
+NO_CONTENT = {"fip_bronze"}       # 15/12/2026 (Afonso): FIP Bronze só no site e nos contactos, nunca em posts, stories ou newsletter
+
 MAX_REQ = int(os.environ.get("PADEL_MAX_REQ") or "20")
 GAP_S = float(os.environ.get("PADEL_GAP_S") or "6.3")           # 10 pedidos por minuto
 DAY = 86400
@@ -122,6 +124,11 @@ def load_matches():
     for k, m in old.items():
         out.setdefault(k, m)
     return out
+
+
+def content_matches(matches, tours):
+    """Jogos que podem dar posts, stories e newsletter (sem os níveis de NO_CONTENT)."""
+    return [m for m in matches if (tours.get(str(m.get("tid"))) or {}).get("level") not in NO_CONTENT]
 
 
 SLIM = ("self", "url", "watchability", "started_time", "started_time_local", "duration", "connections")
