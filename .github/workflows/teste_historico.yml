@@ -19,9 +19,10 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -r requirements.txt
       - name: Histórico (só contagens no registo)
-        env: { PADEL_API_KEY: "${{ secrets.PADEL_API_KEY }}", PADEL_HIST_REQ: "80" }
+        env: { PADEL_API_KEY: "${{ secrets.PADEL_API_KEY }}", PADEL_HIST_REQ: "25" }
         run: |
           python -m padel.history
+          python -c "from padel import history as h; import json; t=next(iter(h.load_tours().values())); print(sorted(t))"
           python - <<'PY'
           from padel import career, fetch
           db = career._db()

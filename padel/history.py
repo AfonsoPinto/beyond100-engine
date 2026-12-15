@@ -97,7 +97,14 @@ def run():
         due.sort(key=lambda t: t.get("end_date") or "", reverse=True)
         for t in due:
             tid = str(t["id"])
+            n0 = len(api.log)
             rows = api.all_pages(f"/tournaments/{tid}/matches", max_pages=10)
+            if any(x[1] != 200 for x in api.log[n0:]) or not rows:
+                print(f"Padel histórico: torneio {tid} sem jogos ({[x[1] for x in api.log[n0:]]}); fica para depois")
+                t["_synced"] = t.get("_synced") or ""
+                t["_empty"] = t.get("_empty", 0) + 1
+                if t["_empty"] < 3:
+                    continue
             ms = [_slim(m, tid) for m in rows if m.get("winner") in ("team_1", "team_2")]
             fetch.save(os.path.join(HDIR, "matches", f"{tid}.json"), ms)
             t["_synced"] = today()
@@ -105,6 +112,7 @@ def run():
     except fetch.Budget as e:
         print("Padel histórico:", e)
     st["last_requests"] = api.n
+    print("Padel histórico: respostas", dict(collections.Counter(x[1] for x in api.log)))
     left = sum(1 for t in tours.values() if not t.get("_synced") or t["_synced"] < REFRESH_AFTER <= today())
     st["left"] = left
     fetch.save(os.path.join(HDIR, "state.json"), st)
