@@ -5,6 +5,7 @@ on:
     paths: [".github/workflows/teste_mais_novos.yml"]
 permissions:
   contents: read
+concurrency: { group: update, cancel-in-progress: false }
 jobs:
   run:
     runs-on: ubuntu-24.04
@@ -21,11 +22,30 @@ jobs:
           mkdir -p fonts
           [ -f fonts/BarlowCondensed-Bold.ttf ] || curl -sSfL -o fonts/BarlowCondensed-Bold.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/barlowcondensed/BarlowCondensed-Bold.ttf || true
           sudo apt-get install -y -qq fonts-dejavu-core fonts-inter || true
-      - name: Procurar fotos livres e desenhar
+      - name: Fotos livres da Commons (escolhidas a 15/12) e desenho
         run: |
           python - <<'PY'
-          import fetch_photos as fp
-          for n in ("Arthur Géa", "Arthur Gea", "Ignacio Buse", "Mirra Andreeva"):
-              for c in (fp.commons_search(n, 1.6, all_=True) or [])[:8]:
-                  print("CAND", n, "|", c.get("taken"), "|", c.get("license"), "|", c.get("page"))
+          import os, fetch_photos as fp, result_card as rc
+          pick = {"arthur-gea": ["Gea RGQ23 (52944097158).jpg", "2023 Roland Garros Qualifying Tournament - 50.jpg"],
+                  "ignacio-buse": ["Ignacio Buse Cincinnati Open 2026.jpg", "20260424 Buse -Madrid.jpg"],
+                  "mirra-andreeva": ["Mirra Andreeva (2023 US Open) 10.jpg"]}
+          names = {"arthur-gea": "Arthur Géa", "ignacio-buse": "Ignacio Buse", "mirra-andreeva": "Mirra Andreeva"}
+          for key, files in pick.items():
+              for fn in files:
+                  info = fp.commons_info(fn)
+                  print(key, fn, "->", info and info.get("license"), info and info.get("taken"))
+                  if not info or not fp.license_ok(info.get("license")):
+                      continue
+                  dest = os.path.join(rc.PHOTO_DIR, key + ".jpg")
+                  fp._download(info["url"], dest)
+                  fp._save_info(rc.PHOTO_DIR, key, info)
+                  r = rc.find_post_photo({"name": names[key]}, dry=True)
+                  print(key, "post:", r[1] if r[0] else "não serve")
+                  if r[0]:
+                      break
           PY
+          mkdir -p _teste
+          python season_review.py youngest _teste/youngest.jpg
+          bash save_state.sh "Fotos livres da Commons para o cartão de sexta (15/12)" photos
+          git config user.name AfonsoPinto && git config user.email 26894011+AfonsoPinto@users.noreply.github.com
+          git checkout -q -b teste-mais-novos && git add -f _teste && git commit -qm "teste mais novos (temporário)" && git push -q -f origin teste-mais-novos
