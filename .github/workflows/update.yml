@@ -146,6 +146,7 @@ jobs:
           python -m padel.posts make || echo "padel: posts falharam (ignorado)"
           python -m padel.stories make || echo "padel: stories falharam (ignorado)"
           if [ "$FAST" != "1" ]; then python -m reels.rbcp_video || echo "reels RBCP: falharam (ignorado)"; fi
+          if [ "$FAST" != "1" ]; then python -m reels.padel_highlights || echo "highlights de padel: falharam (ignorado)"; fi
           if [ "$FAST" != "1" ]; then python -m reels.tournament_video || echo "reels (vídeos dos torneios): falharam (ignorado)"; fi
           if [ "$FAST" != "1" ]; then python -m reels.make site || echo "reels: falharam (ignorado)"; else python -m reels.make site --no-render || true; fi
           if [ "$FAST" != "1" ]; then python newsletter.py || echo "newsletter: falhou (ignorado)"; fi
