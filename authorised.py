@@ -163,3 +163,81 @@ def maybe_contact(name, sport, hnd, rank=None, post=None):
     c[h] = {"player": name, "sport": sport, "rank": rank, "post": post, "since": time.strftime("%Y-%m-%d %H:%M", time.gmtime())}
     _save("contactar.json", c)
     print(f"{name} ({h}) entra na lista a contactar.")
+
+
+CONTACT_FIX_DAY = int(os.environ.get("CONTACT_FIX_DAY") or "20")   # 15/12/2026 (Afonso): também quem tem jogo marcado, até 20/dia por conta
+
+
+def _short_index(hd):
+    """'N. Klys' -> conta, só quando a inicial + apelido apontam para uma única pessoa."""
+    idx = {}
+    for full, h in hd.items():
+        parts = _n(full).split()
+        if len(parts) >= 2:
+            idx.setdefault(f"{parts[0][0]} {' '.join(parts[1:])}", set()).add((full, h))
+    return {k: next(iter(v)) for k, v in idx.items() if len(v) == 1}
+
+
+def from_fixtures():
+    """Jogadores com jogo marcado (ténis: fixtures.json; padel: jogos por jogar dos torneios a decorrer ou dos próximos 3 dias)
+    entram na lista a contactar, com as mesmas regras (conta conhecida, fora do top 100 / top 20, nunca duas vezes),
+    até CONTACT_FIX_DAY por modalidade e por dia."""
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    st = _load("contactar_fix.json", {})
+    if st.get("day") != today:
+        st = {"day": today, "tennis": 0, "padel": 0}
+    def add(name, sport, h, rank):
+        if st[sport] >= CONTACT_FIX_DAY or not h:
+            return
+        n0 = len(_load("contactar.json", {}))
+        maybe_contact(name, sport, h, rank, post="fixture")
+        if len(_load("contactar.json", {})) > n0:
+            st[sport] += 1
+
+    try:                                                   # ténis
+        hd = json.load(open("handles.json", encoding="utf-8"))
+    except (OSError, ValueError):
+        hd = {}
+    try:
+        hd.update((_load("handles_novos.json", {}) or {}).get("tennis") or {})
+    except AttributeError:
+        pass
+    full = {_n(k): (k, v) for k, v in hd.items()}
+    short = _short_index(hd)
+    try:
+        fx = (json.load(open("fixtures.json", encoding="utf-8")) or {}).get("matches") or []
+    except (OSError, ValueError):
+        fx = []
+    for m in fx:
+        if m.get("status") not in (None, "scheduled", "pending"):
+            continue
+        for side in ("p1", "p2"):
+            p = m.get(side) or {}
+            nm = _n(p.get("name"))
+            hit = full.get(nm) or short.get(nm)
+            if hit:
+                add(hit[0], "tennis", hit[1] if isinstance(hit[1], str) else None, p.get("rank"))
+    try:                                                   # padel
+        from padel.fetch import load, load_matches
+        tours = load("tournaments.json", {})
+        phd = load("handles.json", {})
+        phd.update((_load("handles_novos.json", {}) or {}).get("padel") or {})
+        rk = {}
+        for cat in ("men", "women"):
+            for x in ((load("rankings.json", {}).get(cat) or {}).get("rows") or []):
+                rk[str(x.get("id"))] = x.get("ranking")
+        lim = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 3 * 86400))
+        for m in load_matches().values():
+            t = tours.get(str(m.get("tid"))) or {}
+            if m.get("winner") or m.get("status") in ("finished", "retired", "bye") or not (today <= (m.get("played_at") or "") <= lim):
+                continue
+            if t.get("status") not in ("live", "pending"):
+                continue
+            for tm in ("team_1", "team_2"):
+                for p in ((m.get("players") or {}).get(tm) or []):
+                    h = phd.get(p.get("name")) or handle(p.get("name"), "padel")
+                    add(p.get("name"), "padel", h if isinstance(h, str) else None, rk.get(str(p.get("id"))))
+    except Exception as ex:
+        print("Contactos (padel agendados): erro", type(ex).__name__, ex)
+    _save("contactar_fix.json", st)
+    print(f"Contactos de jogos marcados hoje: ténis {st['tennis']}, padel {st['padel']}.")
