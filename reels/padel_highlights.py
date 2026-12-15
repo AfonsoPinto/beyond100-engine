@@ -10,6 +10,7 @@ crédito "© Red Bull Media House" → cartão final "Follow".
   python -m reels.padel_highlights test <saída.mp4> <vídeo1> [<vídeo2> ...]   (exemplo para o Afonso ver)
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -131,7 +132,75 @@ def build(sources, labels, out, title="PADEL", sub1="Premier Padel", sub2="", tm
     return out
 
 
+def make():
+    """Às segundas (Lisboa), um Reel com os momentos da semana anterior: News Cuts do RBCP descarregados nos últimos 7 dias
+    (licença NEWS). Um por semana; conta para o limite de 1 Reel por dia (kind "highlights")."""
+    import datetime as dt
+    import json
+    import requests
+    from zoneinfo import ZoneInfo
+    from reels import make as rm
+    now = dt.datetime.now(ZoneInfo("Europe/Lisbon"))
+    if now.weekday() != 0 and os.environ.get("HL_FORCE") != "1":
+        return
+    wk = now.strftime("%G-W%V")
+    rid = f"hl-{wk}"
+    st = rm.load()
+    if rid in st["done"]:
+        return
+    try:
+        inbox = json.load(open(os.path.join("rbcp", "video_inbox.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    cut = (now.date() - dt.timedelta(days=6)).isoformat()
+    vids = [e for e in inbox if e.get("url") and (e.get("downloaded") or "") >= cut and "newscut" in (e.get("title") or "").lower()]
+    if not vids:
+        return
+    if not rm.ffmpeg_ok():
+        return
+    vids.sort(key=lambda e: e.get("title") != "Social Newscut Clean")
+    events = []
+    for e in vids:
+        ev = re.sub(r"^Premier Padel \d{4}\s*", "", e.get("event") or "").strip()
+        if ev and ev not in events:
+            events.append(ev)
+    os.makedirs("_hl", exist_ok=True)
+    srcs = []
+    try:
+        for i, e in enumerate(vids[:4]):
+            pth = f"_hl/src{i}.mp4"
+            r = requests.get(e["url"], timeout=600)
+            if r.status_code != 200:
+                continue
+            open(pth, "wb").write(r.content)
+            srcs.append(pth)
+        if not srcs:
+            return
+        a, b = now.date() - dt.timedelta(days=7), now.date() - dt.timedelta(days=1)
+        span = f"{a.day}–{b.day} {b.strftime('%B')}" if a.month == b.month else f"{a.day} {a.strftime('%b')} – {b.day} {b.strftime('%b')}"
+        lab = [f"{ev.upper()}" for ev in events] or ["PREMIER PADEL"]
+        os.makedirs(rm.DIR, exist_ok=True)
+        dst = os.path.join(rm.DIR, rid + ".mp4")
+        build(srcs, lab, dst, sub1=f"Premier Padel · {span}", sub2=" · ".join(events)[:40] + ": 3 moments" if events else "3 moments")
+    finally:
+        for p_ in srcs:
+            try: os.remove(p_)
+            except OSError: pass
+    cap = "\n".join([f"Week in padel 🎾 {' · '.join(events)}" if events else "Week in padel 🎾",
+                     "Three moments from the week on the Premier Padel tour.", "🎥 © Red Bull Media House", "",
+                     "Follow @beyond100.padel for every draw, not just the finals.", "",
+                     "#padel #premierpadel #beyondpadel"])
+    st["items"].append(dict(id=rid, kind="highlights", sport="padel", gender="men", file=os.path.basename(dst),
+                            due=rm.iso(rm.now()), made=rm.iso(rm.now()), caption=cap, posted=None, v=rm.VERSION,
+                            tags=["premierpadel", "redbull"]))
+    st["done"].append(rid)
+    json.dump(st, open(rm.STATE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(f"Highlights de padel: Reel {rid} feito ({len(srcs)} vídeos).")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 3 and sys.argv[1] == "test":
+    if len(sys.argv) == 1:
+        make()
+    elif len(sys.argv) > 3 and sys.argv[1] == "test":
         build(sys.argv[3:], ["BARCELONA FINALS · FINALS WEEK"], sys.argv[2], sub1="Premier Padel · 9–14 December",
               sub2="Barcelona Finals: 3 moments")
