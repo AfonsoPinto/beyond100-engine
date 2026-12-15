@@ -98,6 +98,17 @@ def ic_live(d, S):
         d.arc([cx - r, cy - r, cx + r, cy + r], 30, 150, fill=VOLT, width=22)
 
 
+def ic_champions(d, S):
+    """Taça (15/12/2026): capa do destaque Champions no mesmo estilo das outras."""
+    cx = S / 2
+    d.pieslice([cx - 170, 120, cx + 170, 460], 0, 180, fill=VOLT)          # copa
+    d.rectangle([cx - 170, 280, cx + 170, 292], fill=VOLT)
+    d.arc([cx + 95, 296, cx + 235, 416], 270, 90, fill=VOLT, width=22)   # asas, coladas à copa
+    d.arc([cx - 235, 296, cx - 95, 416], 90, 270, fill=VOLT, width=22)
+    d.rectangle([cx - 28, 455, cx + 28, 540], fill=CREAM)                 # pé
+    d.rounded_rectangle([cx - 130, 540, cx + 130, 600], radius=14, fill=CREAM)
+
+
 def ic_about(d, S):
     em = Image.open(os.path.join(HERE, "emblem.jpg")).convert("RGB").resize((420, 420), Image.LANCZOS)
     d._image.paste(em, (int(S / 2 - 210), 190))
@@ -108,7 +119,7 @@ def main(out_posts=os.path.join(ROOT, "posts"), out_hl=os.path.join(HERE, "highl
     os.makedirs(out_hl, exist_ok=True)
     for i, f in enumerate((post1, post2, post3), 1):
         f().save(os.path.join(out_posts, f"padel-intro-{i}.jpg"), quality=95)
-    for name, ic in (("live", ic_live), ("results", ic_results), ("rankings", ic_rank), ("about", ic_about)):
+    for name, ic in (("live", ic_live), ("results", ic_results), ("rankings", ic_rank), ("about", ic_about), ("champions", ic_champions)):
         highlight(name.upper(), ic).save(os.path.join(out_hl, f"{name}.png"))
 
 
