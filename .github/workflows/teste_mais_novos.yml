@@ -22,19 +22,10 @@ jobs:
           [ -f fonts/BarlowCondensed-Bold.ttf ] || curl -sSfL -o fonts/BarlowCondensed-Bold.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/barlowcondensed/BarlowCondensed-Bold.ttf || true
           sudo apt-get install -y -qq fonts-dejavu-core fonts-inter || true
       - name: Procurar fotos livres e desenhar
-        env: { FETCH_PHOTOS: "1" }
-        run: |
+                run: |
           python - <<'PY'
-          import result_card as rc, fetch_photos as fp
-          for n in ("Arthur Géa", "Ignacio Buse", "Mirra Andreeva"):
-              print(n, "principal:", rc.find_photo({"name": n}))
-              try:
-                  fp.gallery(n, None, rc.PHOTO_DIR, force=True)
-              except Exception as e:
-                  print("galeria falhou", type(e).__name__, e)
-              print(n, "post:", rc.find_post_photo({"name": n}, dry=True))
+          import fetch_photos as fp
+          for n in ("Arthur Géa", "Arthur Gea", "Ignacio Buse", "Mirra Andreeva"):
+              for c in (fp.commons_search(n, 1.6, all_=True) or [])[:8]:
+                  print("CAND", n, "|", c.get("taken"), "|", c.get("license"), "|", c.get("page"))
           PY
-          mkdir -p _teste
-          python season_review.py youngest _teste/youngest.jpg
-          git config user.name AfonsoPinto && git config user.email 26894011+AfonsoPinto@users.noreply.github.com
-          git checkout -q -b teste-mais-novos && git add -f _teste photos && git commit -qm "teste mais novos fotos (temporário)" && git push -q -f origin teste-mais-novos
