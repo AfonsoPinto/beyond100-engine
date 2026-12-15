@@ -295,8 +295,10 @@ def make():
     q = qload()
     seen = q.setdefault("seen", {})
     tours = load("tournaments.json", {})
-    matches = list(load_matches().values())
+    from padel.fetch import content_matches
+    matches = content_matches(load_matches().values(), tours)
     rk = ranks()
+    bronze_contacts(tours)
     today = time.strftime("%Y-%m-%d", time.gmtime())
     since = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 2 * 86400))
     os.makedirs(POSTS_DIR, exist_ok=True)
@@ -588,6 +590,26 @@ def photo_uses(q, days=60):
         for pid in set(pids):
             n[pid] = n.get(pid, 0) + 1
     return n
+
+
+def bronze_contacts(tours):
+    """15/12/2026 (Afonso): campeões dos FIP Bronze não dão post, mas entram nos contactos (se tiverem conta conhecida)."""
+    try:
+        import authorised
+        from padel.fetch import load_matches, NO_CONTENT
+        hd, rk = load("handles.json", {}), ranks()
+        lim = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 3 * 86400))
+        for m in load_matches().values():
+            t = tours.get(str(m.get("tid"))) or {}
+            if (t.get("level") not in NO_CONTENT or m.get("round") != 1 or m.get("winner") not in ("team_1", "team_2")
+                    or (m.get("draw") or "main") != "main" or (m.get("played_at") or "") < lim):
+                continue
+            for p in team(m, m["winner"]):
+                h = hd.get(p.get("name")) or authorised.handle(p.get("name"), "padel")
+                if h:
+                    authorised.maybe_contact(p.get("name"), "padel", h, rk.get(str(p.get("id"))))
+    except Exception as ex:
+        print("Padel Bronze (contactos): erro", type(ex).__name__, ex)
 
 
 def make_tour_preview(q, tours, rk):

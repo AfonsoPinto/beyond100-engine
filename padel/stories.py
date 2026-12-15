@@ -116,7 +116,8 @@ def make(force=False):
     day = now.date().isoformat()
     tours = load("tournaments.json", {})
     rk = posts.ranks()
-    ms = [m for m in load_matches().values() if (m.get("draw") or "main") == "main"]
+    from padel.fetch import content_matches
+    ms = [m for m in content_matches(load_matches().values(), tours) if (m.get("draw") or "main") == "main"]
     lab = lambda d: dt.date.fromisoformat(d).strftime("%b %d").replace(" 0", " ").upper()
     # jogos a seguir hoje (manhã)
     sid = f"watch-{day}"
