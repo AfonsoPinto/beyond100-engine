@@ -1,0 +1,30 @@
+name: teste mais novos (temporario)
+on:
+  push:
+    branches: [sexta-mais-novos]
+    paths: [".github/workflows/teste_mais_novos.yml"]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: AfonsoPinto/beyond100, ref: main, token: "${{ secrets.DATA_TOKEN }}" }
+      - uses: actions/checkout@v4
+        with: { path: _engine }
+      - run: rm -rf _engine/.git && tar -C _engine -cf - . | tar -xf - && echo "_engine/" >> .git/info/exclude
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: |
+          mkdir -p fonts
+          [ -f fonts/BarlowCondensed-Bold.ttf ] || curl -sSfL -o fonts/BarlowCondensed-Bold.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/barlowcondensed/BarlowCondensed-Bold.ttf || true
+          sudo apt-get install -y -qq fonts-dejavu-core fonts-inter || true
+      - name: Desenhar (só no ramo privado de teste)
+        run: |
+          mkdir -p _teste
+          python season_review.py youngest _teste/youngest.jpg
+          python -c "import season_review as s; open('_teste/youngest.txt','w').write(s.caption('youngest'))"
+          git config user.name AfonsoPinto && git config user.email 26894011+AfonsoPinto@users.noreply.github.com
+          git checkout -q -b teste-mais-novos && git add -f _teste && git commit -qm "teste mais novos (temporário)" && git push -q -f origin teste-mais-novos

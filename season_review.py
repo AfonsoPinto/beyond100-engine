@@ -614,9 +614,70 @@ def challenger_card(out, rows=None):
     img.convert("RGB").save(out, quality=92)
     return out
 
+def _norm(n):
+    import unicodedata
+    return " ".join(unicodedata.normalize("NFKD", n).encode("ascii", "ignore").decode().lower().replace("-", " ").split())
+
+
+def youngest(lg, n=5):
+    """Campeões de torneios do circuito (singulares) em 2026, do mais novo para o mais velho: [(nome, país, idade, [torneios])].
+    Idade atual tirada do ESPN (espn_players.json); se faltar, a da Wikipedia para quem ganhou o primeiro título. (15/12/2026)"""
+    try:
+        esp = json.load(open("espn_players.json", encoding="utf-8"))
+    except (OSError, ValueError):
+        esp = {}
+    ages = {_norm(v.get("n") or ""): v.get("age") for v in esp.values() if isinstance(v, dict) and v.get("age")}
+    for name, _c, age, _city in data()["first"].get(lg) or []:
+        if age:
+            ages.setdefault(_norm(name), age)
+    rows = [(name, c, ages.get(_norm(name)), evs) for name, c, k, evs in data()["titles"].get(lg) or []]
+    rows = [r for r in rows if r[2]]
+    return sorted(rows, key=lambda r: (r[2], -len(r[3])))[:n]
+
+
+def youngest_card(out):
+    """Sexta 18/12/2026 (Afonso, 15/12): os campeões mais novos de 2026, ATP e WTA lado a lado."""
+    img = _canvas()
+    y = _head(img, "YOUNGEST", "CHAMPIONS", "The youngest players to win a tour-level singles title in 2026")
+    credits, allp = [], []
+    cols = {lg: youngest(lg) for lg in ("atp", "wta")}
+    for lg, rows in cols.items():
+        allp += rows
+    yo = min(allp, key=lambda r: r[2]) if allp else None
+    colw = (W - 128 - 24) // 2
+    for c, lg in enumerate(("atp", "wta")):
+        x0 = 64 + c * (colw + 24)
+        yy = y
+        d = ImageDraw.Draw(img)
+        d.text((x0, yy), lg.upper(), font=mc.F("black", 28), fill=ACC)
+        yy += 46
+        for name, ctry, age, evs in cols[lg]:
+            hot = yo and yo[0] == name
+            _glass(img, [x0, yy, x0 + colw, yy + 108], a=30, r=40, fill=(ACC + (255,)) if hot else None)
+            av, cr = _avatar(name, 88)
+            if cr:
+                credits.append(cr)
+            else:
+                print("Mais novos: sem foto para", name)
+            img.alpha_composite(av, (x0 + 10, yy + 10))
+            d = ImageDraw.Draw(img)
+            fg, sf = (BG, BG) if hot else (CREAM, SOFT)
+            d.text((x0 + 114, yy + 28), str(age), font=mc.F("black", 44), fill=fg, anchor="lm")
+            aw = d.textlength(str(age), font=mc.F("black", 44))
+            d.text((x0 + 122 + aw, yy + 34), "YEARS", font=mc.F("xb", 16), fill=sf, anchor="lm")
+            d.text((x0 + 114, yy + 64), name, font=mc._fit(d, name, "bold", 24, colw - 130, 14), fill=fg, anchor="lm")
+            ev = " · ".join(short_event(e) for e in evs[:3]) + (f" +{len(evs) - 3}" if len(evs) > 3 else "")
+            d.text((x0 + 114, yy + 90), ev, font=mc._fit(d, ev, "semi", 18, colw - 130, 12), fill=sf, anchor="lm")
+            yy += 118
+    _foot(img, credits, "Data: Wikipedia (2026 ATP Tour & 2026 WTA Tour titles) · ages: ESPN")
+    img.convert("RGB").save(out, quality=92)
+    return out
+
+
 PLAN = {"2026-12-01": "titles", "2026-12-08": "first", "2026-12-15": "top20", "2026-12-22": "nations", "2026-12-29": "numbers"}
+PLAN["2026-12-18"] = "youngest"     # 15/12/2026: sexta, aprovado pelo Afonso ("Post de sexta no ténis - Sim")
 PLAN["2026-12-21"] = "challenger"   # 10/12/2026: data aprovada pelo Afonso (a temporada Challenger acaba a 20/12)
-CARDS = {"challenger": challenger_card, "titles": titles_card, "first": first_card, "top20": newtop20_card, "nations": nations_card, "numbers": numbers_card}
+CARDS = {"challenger": challenger_card, "titles": titles_card, "first": first_card, "top20": newtop20_card, "nations": nations_card, "numbers": numbers_card, "youngest": youngest_card}
 
 
 def caption(kind):
@@ -655,10 +716,17 @@ def caption(kind):
         L.append("2026 in review 🌍 Tour-level singles titles by country, men and women together.")
         L.append(" · ".join(f"{c} {n}" for c, n in top))
         L.append("Players competing without a flag are not counted. Where is your country?")
+    elif kind == "youngest":
+        L.append("2026 in review ⚡ The youngest tour-level singles champions of the season.")
+        for lg in ("atp", "wta"):
+            rows = youngest(lg, 3)
+            if rows:
+                L.append(f"{lg.upper()}: " + " · ".join(f"{r[0]} ({r[2]})" for r in rows))
+        L.append("Who will be the breakout star of 2027?")
     else:
         L.append("2026 in review 🔢 The season at a glance: titles, first-time champions, prize money and the No.1s.")
         L.append("Which number surprised you most?")
-    L.append("Data: Wikipedia (2026 ATP Tour / 2026 WTA Tour)")
+    L.append("Data: Wikipedia (2026 ATP Tour / 2026 WTA Tour)" + (" · ages: ESPN" if kind == "youngest" else ""))
     L.append("#tennis #beyond100 #2026inreview #atp #wta")
     import captions
     return captions._finish("\n".join(L), "news")
@@ -696,4 +764,4 @@ if __name__ == "__main__":
             for lg, rows in v.items():
                 print(k, lg, len(rows), rows[:6])
     else:
-        {"titles": titles_card, "first": first_card, "top20": newtop20_card, "nations": nations_card, "numbers": numbers_card}[sys.argv[1]](sys.argv[2])
+        CARDS[sys.argv[1]](sys.argv[2])
