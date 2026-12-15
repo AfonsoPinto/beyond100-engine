@@ -43,17 +43,21 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 8px;b
 <header><b>BEYOND100</b><span>Admin</span><span class="sport" id="sport"><button data-s="tenis">Ténis</button><button data-s="padel">Padel</button></span><small id="who">…</small></header>
 <nav id="nav"></nav>
 <div id="alerts"></div>
+<div id="sub" style="max-width:980px;margin:0 auto;padding:10px 16px 0"></div>
 <main id="main"></main>
 <div id="msg"></div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 try{localStorage.setItem("b100_owner","1")}catch(e){}
 // o mesmo molde nas duas vertentes: Estado · Posts · Visitas · Definições, e depois o que é só de uma delas
-const TABS_T=[["estado","Estado"],["posts","Posts"],["newsletter","Newsletter"],["visitas","Visitas"],["google","Google"],["defs","Definições"],["fotos","Fotos"],["noticias","Notícias"],["jogos","Jogos"],["handles","Perfis"],["cats","Categorias"],["acoes","Ações"]];
-const TABS_P=[["estado","Estado"],["posts","Posts"],["newsletter","Newsletter"],["visitas","Visitas"],["google","Google"],["defs","Definições"],["fotos","Fotos"]];
-let _h=(location.hash||"#tenis/estado").slice(1).split("/"), sport=(_h[0]==="padel"?"padel":"tenis"), tab=_h[1]||"estado", cache={};
-if(_h.length===1&&_h[0]==="padel"){sport="padel";tab="estado"}
-if(sport==="padel"&&tab==="padel")tab="estado";
+// 15/12/2026 (Afonso): só o que importa — 7 separadores, os detalhes em sub-separadores
+const TABS_T=[["hoje","Hoje"],["pub","Publicações"],["cresc","Crescimento"],["pessoas","Pessoas"],["agenda","Calendário"],["fotos","Fotos"],["ferr","Ferramentas"]];
+const TABS_P=[["hoje","Hoje"],["pub","Publicações"],["cresc","Crescimento"],["pessoas","Pessoas"],["agenda","Calendário"],["fotos","Fotos"],["ferr","Ferramentas"]];
+const _OLD_P=[["newsletter","Newsletter"],["visitas","Visitas"],["google","Google"],["defs","Definições"],["fotos","Fotos"]];
+let _h=(location.hash||"#tenis/hoje").slice(1).split("/"), sport=(_h[0]==="padel"?"padel":"tenis"), tab=_h[1]||"hoje", subtab=_h[2]||"", cache={};
+if(_h.length===1&&_h[0]==="padel"){sport="padel";tab="hoje"}
+const OLD2NEW={estado:"hoje",saude:"hoje",posts:"pub",stories:"pub",ig:"cresc",visitas:"cresc",google:"cresc",autoriz:"pessoas",handles:"pessoas",rbcp:"fotos",newsletter:"ferr",defs:"ferr",acoes:"ferr",cats:"ferr",jogos:"ferr",noticias:"ferr",padel:"hoje"};
+if(OLD2NEW[tab]){subtab=subtab||({estado:"",saude:"",posts:"",stories:"",ig:"ig",visitas:"site",google:"google",autoriz:"",handles:"perfis",rbcp:"rbcp",newsletter:"newsletter",defs:"defs",acoes:"acoes",cats:"cats",jogos:"jogos",noticias:"noticias"}[tab]||"");tab=OLD2NEW[tab]}
 const TABS=()=>sport==="padel"?TABS_P:TABS_T;
 function toast(t,bad){const m=$("#msg");m.textContent=t;m.style.background=bad?"#b3261e":"";m.style.color=bad?"#fff":"";m.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display="none",bad?7000:3500)}
 async function api(path,opt={}){
@@ -68,7 +72,7 @@ async function run(workflow,inputs){await api("run",{method:"POST",body:{workflo
 function nav(){ if(!TABS().some(([k])=>k===tab))tab=TABS()[0][0];
   $("#nav").innerHTML=TABS().map(([k,l])=>`<button class="${k===tab?"on":""}" data-t="${k}">${l}</button>`).join("");
   $("#sport").querySelectorAll("button").forEach(b=>b.className=b.dataset.s===sport?"on":"");
-  $("#nav").onclick=e=>{const b=e.target.closest("button");if(b){tab=b.dataset.t;location.hash=sport+"/"+tab;show()}};
+  $("#nav").onclick=e=>{const b=e.target.closest("button");if(b){tab=b.dataset.t;subtab="";location.hash=sport+"/"+tab;show()}};
   $("#sport").onclick=e=>{const b=e.target.closest("button");if(b&&b.dataset.s!==sport){sport=b.dataset.s;tab=TABS()[0][0];location.hash=sport+"/"+tab;show()}}}
 // 25/11/2026 (pedido do Afonso): avisos graves no topo de TODOS os separadores, ténis e padel
 let _alT=0;
@@ -78,7 +82,7 @@ async function alerts(){try{const c=localStorage.getItem("b100_alerts");if(c&&!$
   const out=[],hm=t=>fmtTs(t*1000);
   try{const igs=_ig.data||{};
     for(const [k,lab] of [["tennis","Instagram ténis"],["padel","Instagram padel"],["tennis-reels","Reels ténis"],["padel-reels","Reels padel"]]){const a=igs[k]||{};
-      if((a.fails_in_row||0)>0&&a.last_error)out.push(`⚠ <b>${lab}</b>: o Instagram recusou ${a.fails_in_row>1?a.fails_in_row+" publicações seguidas":"a última publicação"} (${hm(a.last_error.ts)}). ${esc(a.last_error.msg||"")} · Ver a Make (History).`)}}catch(e){}
+      if((a.fails_in_row||0)>0&&a.last_error)out.push(`⚠ <b>${lab}</b>: o Instagram recusou ${a.fails_in_row>1?a.fails_in_row+" publicações seguidas":"a última publicação"} (${hm(a.last_error.ts)}). ${esc(a.last_error.msg||"")}. Ver o separador Hoje.`)}}catch(e){}
   try{const rs=_rs;const up=rs.filter(r=>r.name==="Update Beyond100"&&r.status==="completed");const ok=up.find(r=>r.conclusion==="success");
     if(ok&&(Date.now()-new Date(ok.at).getTime())>3*3600e3)out.push(`⚠ <b>Site</b>: a última atualização com sucesso foi há ${Math.round((Date.now()-new Date(ok.at).getTime())/3600e3)} h.`);
     const last4=up.slice(0,4);if(last4.length===4&&last4.every(r=>r.conclusion!=="success"))out.push('⚠ <b>Site</b>: as últimas 4 atualizações falharam.')}catch(e){}
@@ -89,21 +93,33 @@ async function alerts(){try{const c=localStorage.getItem("b100_alerts");if(c&&!$
   let line=[];
   try{const igs=_ig.data||{};
     for(const [k,lab] of [["tennis","Instagram · ténis"],["padel","Instagram · padel"]]){const a=igs[k]||{},t=a.last_ok?a.last_ok.ts*1000:0;
-      line.push((a.fails_in_row||0)>0?tile("bad",lab,`Recusado ${a.fails_in_row>1?a.fails_in_row+" vezes":"1 vez"}`,"ver a Make → History")
-        :!t?tile("warn",lab,"À espera do 1.º post","ainda sem confirmação da Make")
+      line.push((a.fails_in_row||0)>0?tile("bad",lab,`Recusado ${a.fails_in_row>1?a.fails_in_row+" vezes":"1 vez"}`,"ver o motivo em Hoje")
+        :!t?tile("warn",lab,"À espera do 1.º post","ainda sem confirmação da Meta")
         :Date.now()-t>36*3600e3?tile("warn",lab,`Sem posts há ${Math.round((Date.now()-t)/864e5)||1} dia${Math.round((Date.now()-t)/864e5)>1?"s":""}`,`último: ${when(t)} · nada falhou`)
-        :tile("ok",lab,`Último post ${when(t)}`,"confirmado pela Make"))}}catch(e){}
+        :tile("ok",lab,`Último post ${when(t)}`,"confirmado pela Meta"))}}catch(e){}
   try{const rs=_rs;const ok=rs.find(r=>r.name==="Update Beyond100"&&r.conclusion==="success");
     if(ok){const m=Math.round((Date.now()-new Date(ok.at).getTime())/60000),ago=m<60?m+" min":Math.round(m/60)+" h",nx=new Date();nx.setMinutes(5,0,0);if(nx<=new Date())nx.setHours(nx.getHours()+1);
       line.push(m<=180?tile("ok","Site",`Atualizado há ${ago}`,`próxima às ${nx.toLocaleTimeString("pt-PT",{timeZone:"Europe/Lisbon",hour:"2-digit",minute:"2-digit"})}`)
         :tile("bad","Site",`Parado há ${Math.round(m/60)} h`,"a Guarda envia-te email"))}}catch(e){}
   $("#alerts").innerHTML=(line.length?`<div class="st">${line.join("")}</div>`:"")+out.map(x=>`<div class="card bad" style="border:2px solid #c0392b;margin:10px 0">${x}</div>`).join("");
   try{localStorage.setItem("b100_alerts",$("#alerts").innerHTML)}catch(e){}}
-async function show(){nav();alerts();$("#main").innerHTML='<p class="mut">A carregar…</p>';
-  const F=sport==="padel"?{estado:padelEstado,posts:padelPosts,newsletter,fotos:padelFotos,visitas,google,defs}:{estado,posts:tenisPosts,newsletter,fotos:tenisFotos,noticias,visitas,google,jogos,handles,cats,acoes,defs};
-  try{await (F[tab]||F.estado)()}catch(e){$("#main").innerHTML=`<div class="card bad">${esc(e.message)}</div>`}}
+let _seq=0;
+async function show(){const my=++_seq;nav();alerts();$("#main").innerHTML='<p class="mut">A carregar…</p>';
+  const P=sport==="padel";
+  // sub-separadores de cada separador: [chave, nome, função]
+  const SUB={hoje:[["","",hoje]],pub:[["","",pub]],agenda:[["","",agenda]],
+    cresc:[["ig","Instagram",ig],["site","Site (visitas)",visitas],["google","Google",google]],
+    pessoas:P?[["","Autorizados",autoriz]]:[["","Autorizados",autoriz],["perfis","Perfis",handles]],
+    fotos:P?[["","Fotos",padelFotos],["rbcp","Content Pool",rbcp]]:[["","Fotos",tenisFotos]],
+    ferr:P?[["newsletter","Newsletter",newsletter],["defs","Definições",defs]]
+          :[["acoes","Ações",acoes],["cats","Categorias",cats],["jogos","Jogos",jogos],["noticias","Notícias",noticias],["newsletter","Newsletter",newsletter],["defs","Definições",defs]]};
+  const L=SUB[tab]||SUB.hoje;let cur=L.find(x=>x[0]===subtab)||L[0];
+  $("#sub").innerHTML=L.length>1?`<div class="row">${L.map(([k,n])=>`<button data-sub="${k}" class="${k===cur[0]?"on":""}" style="font-size:13px;padding:5px 11px">${n}</button>`).join("")}</div>`:"";
+  $("#sub").onclick=e=>{const b=e.target.closest("button[data-sub]");if(b){subtab=b.dataset.sub;location.hash=sport+"/"+tab+(subtab?"/"+subtab:"");show()}};
+  const F={[tab]:cur[2]};
+  try{await F[tab](my)}catch(e){$("#main").innerHTML=`<div class="card bad">${esc(e.message)}</div>`}}
 
-setInterval(()=>{if(tab==="estado"&&sport!=="padel"&&!document.hidden){estado().catch(()=>{})}},15000);
+setInterval(()=>{if(tab==="hoje"&&!document.hidden&&!document.querySelector("#main input:focus")){show().catch(()=>{})}},60000);
 
 // ---------- peças comuns (ténis e padel) ----------
 const fmtTs=t=>t?new Date(t).toLocaleString("pt-PT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
@@ -235,6 +251,138 @@ async function newsletter(){
   <div class="card" style="padding:0;overflow:hidden"><iframe src="/newsletter/latest.html" title="Pré-visualização" style="width:100%;height:1100px;border:0;display:block;background:#03110c"></iframe></div>`;
   $("#nlTest").onclick=async e=>{e.target.disabled=true;try{await api("run",{method:"POST",body:{workflow:"newsletter.yml",inputs:{}}});toast("A criar o rascunho de teste (1–2 min)…")}catch(err){toast(err.message,true);e.target.disabled=false}}}
 
+
+// ================= painel v2 (15/12/2026, aprovado pelo Afonso) =================
+const SPT=()=>sport==="padel"?"padel":"tennis", ACC=()=>sport==="padel"?"@beyond100.padel":"@beyond100.tennis";
+const rd=(n,d)=>readFile(n).then(x=>x.data??d).catch(()=>d);
+const tbl=(head,rows)=>rows.length?`<table><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>`:'<p class="mut">Nada.</p>';
+const big=(v,k,sub)=>`<div class="card" style="flex:1;min-width:130px"><div style="font:800 30px/1 system-ui">${v}</div><div style="font-weight:700;margin-top:6px">${k}</div><div class="mut">${sub||""}</div></div>`;
+const dd=s=>esc(String(s||"").slice(0,16));
+
+// ---- Hoje: o que precisa de ti, o que está a funcionar e o detalhe de cada modalidade
+async function hoje(my){
+  const sp=SPT();
+  const [resp,cf,ph,vi,aliasN,photN,lista]=await Promise.all([rd("autorizadas/respostas.json",[]),sport==="padel"?[]:rd("categorias_faltam.json",[]),
+    sport==="padel"?rd("rbcp/photos.json",{}):{},sport==="padel"?rd("rbcp/video_inbox.json",[]):[],rd(sport==="padel"?"padel/photos/aliases.json":"photos/aliases.json",{}),rd(sport==="padel"?"padel/photos/photographers.json":"photos/photographers.json",{}),rd("autorizadas/lista.json",[])]);
+  const need=[];
+  const por=(resp||[]).filter(x=>x.conta===ACC()&&/aprovar/i.test(x.resposta||""));
+  if(por.length)need.push(`<b>${por.length} resposta${por.length>1?"s":""} por aprovar</b> no Instagram — fala com o Claude (Pessoas mostra quais).`);
+  if((cf||[]).length)need.push(`<b>${cf.length} torneio${cf.length>1?"s":""} sem categoria</b> — Ferramentas → Categorias.`);
+  const exp=(d,n)=>Math.round((new Date(d+"T00:00:00Z").getTime()+n*864e5-Date.now())/864e5);
+  const vx=(vi||[]).filter(x=>exp(x.downloaded,7)<=2&&exp(x.downloaded,7)>=0).length,px=Object.values(ph||{}).filter(x=>exp(x.downloaded,182)<=7&&exp(x.downloaded,182)>=0).length;
+  if(vx)need.push(`<b>${vx} vídeo${vx>1?"s":""} do Content Pool</b> expira${vx>1?"m":""} em 2 dias ou menos (saem sozinhos do repositório).`);
+  if(px)need.push(`<b>${px} foto${px>1?"s":""} do Content Pool</b> expira${px>1?"m":""} esta semana.`);
+  const pend=o=>Object.values(o||{}).filter(v=>v===""||v==null||(typeof v==="object"&&!Array.isArray(v)&&v.status==="pending")).length;
+  const pa=pend(aliasN),pp=pend(photN);
+  if(pa)need.push(`<b>${pa} nome${pa>1?"s":""} por confirmar</b> na importação de fotos — Fotos.`);
+  if(pp)need.push(`<b>${pp} fotógrafo${pp>1?"s":""} por confirmar</b> — Fotos.`);
+  const needCard=`<div class="card" style="border:2px solid ${need.length?"var(--v)":"var(--line)"}"><h3>Precisa de ti</h3>${need.length?`<ul style="margin:0;padding-left:18px">${need.map(x=>`<li>${x}</li>`).join("")}</ul>`:'<p class="ok">Nada. Está tudo a andar sozinho.</p>'}</div>`;
+  await saude(true);if(my&&my!==_seq)return;const sh=$("#main").innerHTML;
+  await (sport==="padel"?padelEstado():estado());if(my&&my!==_seq)return;
+  $("#main").innerHTML=needCard+sh+$("#main").innerHTML}
+
+// ---- Saúde (dentro de Hoje): tudo o que corre sozinho
+async function saude(){
+  const [runs,igs,ps,hs,nl,nlp,gsc,usg]=await Promise.all([api("runs").catch(()=>[]),rd("ig_status.json",{}),rd("padel/data/state.json",{}),rd("padel/data/history/state.json",{}),
+    rd("newsletter_state.json",{}),rd("newsletter_padel_state.json",{}),rd("gsc.json",{}),rd("api_calls.json",null)]);
+  const T=(cls,lab,main,sub)=>`<div class="s-${cls}"><i></i><div><small>${lab}</small><b>${main}</b><em>${sub||""}</em></div></div>`;
+  const by={};for(const r of runs||[]){if(/tempor|^\.github\//i.test(r.name))continue;(by[r.name]=by[r.name]||[]).push(r)}
+  const wf=Object.entries(by).map(([n,rs])=>{const done=rs.filter(r=>r.status==="completed"),bad=done.slice(0,5).filter(r=>r.conclusion!=="success").length,l=done[0];
+    return T(!l?"warn":bad>=3?"bad":l.conclusion==="success"?"ok":"warn",n,l?(l.conclusion==="success"?"OK":"Falhou"):"a correr",l?`${fmtTs(l.at)} · ${bad} falhas nas últimas ${Math.min(5,done.length)}`:"")});
+  const ig=[["tennis","Instagram ténis"],["padel","Instagram padel"],["tennis-reels","Reels ténis"],["padel-reels","Reels padel"]].map(([k,l])=>{const a=igs[k]||{};
+    return T((a.fails_in_row||0)>0?"bad":a.last_ok?"ok":"warn",l,(a.fails_in_row||0)>0?`Recusado ${a.fails_in_row}×`:a.last_ok?"OK":"sem dados",a.last_ok?fmtTs(a.last_ok.ts*1000):"")});
+  const pd=ps.req_by_day||{},today=Object.keys(pd).sort().pop();
+  const gAge=gsc.ts?Math.round((Date.now()-gsc.ts*1000)/864e5):null;
+  const other=[T(today&&pd[today]<1800?"ok":"warn","Padel API",today?`${pd[today]} pedidos hoje`:"sem dados","limite 2000/dia"),
+    ...(sport==="padel"?[T(Object.keys(hs.lists||{}).length&&hs.left===0?"ok":"warn","Histórico padel",Object.keys(hs.lists||{}).length?`${hs.left} torneios por ler`:"ainda a começar","30 pedidos por atualização")]:[]),
+    T(nl.key?"ok":"bad","Newsletter ténis",nl.key?"chave OK":"falta a chave",nl.subscribers!=null?`${nl.subscribers} inscritos`:""),
+    T(nlp.key?"ok":"warn","Newsletter padel",nlp.key?"chave OK":"arranca a 3/1/2027",nlp.subscribers!=null?`${nlp.subscribers} inscritos`:""),
+    T(gAge!=null&&gAge<=4?"ok":"warn","Google (Search Console)",gAge!=null?`dados de há ${gAge} dia${gAge===1?"":"s"}`:"sem data","gsc.yml")];
+  const badW=wf.filter(x=>/s-bad|s-warn/.test(x));
+  $("#main").innerHTML=`<div class="card"><h3>A funcionar?</h3><div class="st">${ig.join("")}${other.join("")}</div>
+    <details${badW.length?" open":""}><summary class="mut">Workflows do GitHub: ${badW.length?`<b class="bad">${badW.length} com problemas</b>`:"todos OK"} (${wf.length})</summary><div class="st">${(badW.length?badW:wf).join("")}</div></details>
+    <p class="mut">As tarefas do Claude (mensagens, comentários, Content Pool) correm fora do site: o resultado delas está em Pessoas e Fotos → Content Pool. Se a sessão do Instagram cair, essas tarefas avisam-te.</p></div>`}
+
+// ---- Publicações: posts, Reels e stories
+async function pub(my){await (sport==="padel"?padelPosts():tenisPosts());if(my&&my!==_seq)return;const top=$("#main").innerHTML;await stories();if(my&&my!==_seq)return;$("#main").innerHTML=top+`<h2 style="font-size:18px;margin:24px 0 8px">Stories</h2>`+$("#main").innerHTML}
+async function stories(){
+  const q=await rd(sport==="padel"?"padel/data/stories.json":"stories.json",[]);
+  const L=lisbonNow(),today=q.filter(e=>e.sent&&!e.skipped&&String(e.sent_at||e.created||"").startsWith(L.day)).length;
+  const pend=q.filter(e=>!e.sent),last=q.slice().reverse().slice(0,30);
+  const kind=id=>String(id).split("-")[0];
+  $("#main").innerHTML=`<div class="row" style="align-items:stretch">${big(today,"publicadas hoje","limite 3 por dia, 3 h de intervalo")}${big(pend.length,"na fila","só saem com foto do jogador")}${big(q.length,"no total","")}</div>
+    <div class="card"><h3>Últimas stories</h3>${tbl(["Tipo","Criada","Estado","Imagem"],last.map(e=>[esc(kind(e.id)),dd(e.created),e.skipped?`<span class="tag">não saiu (${esc(e.skipped)})</span>`:e.sent?'<span class="tag ok">publicada</span>':'<span class="tag" style="background:var(--v);color:#0e3a2d">na fila</span>',
+      e.image?`<a href="/posts/${esc(e.image)}" target="_blank" rel="noopener">ver</a>`:""]))}</div>
+    <p class="mut">Tipos: watch (manhã, top 3 do dia, expira no 1.º jogo), results, champion, surprise (máx. 1/dia). O vídeo de cada Reel também vai à story (fora do limite).</p>`}
+
+// ---- Instagram: seguidores e alcance por tipo
+async function ig(){
+  const [ins,wr]=await Promise.all([rd("ig_insights.json",{}),rd("weekly_report.json",{})]);
+  const acc=SPT(),rows=(ins[acc]||[]),fol=((ins.followers||{})[acc])||{};
+  const fk=Object.keys(fol).sort(),fNow=fk.length?fol[fk[fk.length-1]]:null,f7=fk.length>7?fol[fk[fk.length-8]]:null;
+  const wk=t=>{const d=new Date(String(t).replace(" ","T")+"Z");return Date.now()-d.getTime()<7*864e5};
+  const typ=r=>r.media_type==="CAROUSEL_ALBUM"?"Carrossel":(r.media_type==="VIDEO"||r.type==="REELS")?"Reel":"Imagem";
+  const agg={};for(const r of rows){const k=typ(r),a=agg[k]=agg[k]||{n:0,v:[],w:0};a.n++;a.v.push(r.views||0);if(wk(r.when))a.w+=r.views||0}
+  const med=a=>{const s=a.slice().sort((x,y)=>x-y);return s.length?s[Math.floor(s.length/2)]:0};
+  const week=rows.filter(r=>wk(r.when)),wv=week.reduce((a,r)=>a+(r.views||0),0);
+  const top=rows.slice().sort((a,b)=>(b.views||0)-(a.views||0)).slice(0,8);
+  const al=((wr.facts||{}).alertas)||[];
+  $("#main").innerHTML=`<div class="row" style="align-items:stretch">${big(fNow??"—","seguidores",f7!=null?`${fNow-f7>=0?"+":""}${fNow-f7} em 7 dias`:"histórico a partir de 15/12")}${big(wv,"visualizações (7 dias)",`${week.length} publicações`)}${big(ins.updated?esc(ins.updated.slice(5,16).replace("T"," ")):"—","dados de","ig_weekly, diário às 05:23")}</div>
+    ${al.length?`<div class="card bad"><h3>Alertas do relatório de segunda</h3><ul>${al.map(a=>`<li>${esc(a)}</li>`).join("")}</ul></div>`:""}
+    <div class="card"><h3>Alcance por tipo (${esc(ACC())})</h3>${tbl(["Tipo","Publicações","Mediana de visualizações","Visualizações (7 dias)"],Object.entries(agg).map(([k,a])=>[k,a.n,med(a.v),a.w]))}</div>
+    <div class="card"><h3>Mais vistas</h3>${tbl(["Quando","Tipo","Visualizações","Alcance","Interações",""],top.map(r=>[dd(r.when),typ(r),r.views||0,r.reach||0,r.total_interactions||0,r.permalink?`<a href="${esc(r.permalink)}" target="_blank" rel="noopener">abrir</a>`:""]))}</div>
+    ${wr.text?`<div class="card"><h3>Relatório semanal (${esc(wr.week||"")})</h3><p class="mut" style="white-space:pre-wrap">${esc(wr.text).slice(0,1500)}</p></div>`:""}`}
+
+// ---- Autorizados (jogadores, fotógrafos e torneios)
+async function autoriz(){
+  const sp=SPT();
+  const [lista,ctd,ctr,resp,ped,tor,prec,reg,av,hn]=await Promise.all(["lista","contactados","contactar","respostas","pedidos","torneios_autorizados","precisa","registo","avisos_collab","handles_novos"].map(n=>rd(`autorizadas/${n}.json`,n==="contactados"||n==="contactar"||n==="precisa"||n==="avisos_collab"||n==="handles_novos"?{}:[])));
+  const L=(lista||[]).filter(x=>(x.sport||"tennis")===sp),C=(ctd[sp]||[]),Q=Object.entries(ctr||{}).filter(([,x])=>(x.sport||"tennis")===sp);
+  const R=(resp||[]).filter(x=>x.conta===ACC()),por=R.filter(x=>/aprovar/i.test(x.resposta||"")),T=(tor||[]).filter(x=>(x.sport||"tennis")===sp);
+  const P=Object.entries(prec||{}).filter(([,x])=>(x.sport||"tennis")===sp),G=(reg||[]).filter(x=>(x.sport||"tennis")===sp),H=Object.entries((hn||{})[sp]||{});
+  const rate=C.length?Math.round(100*L.length/C.length):0;
+  $("#main").innerHTML=`<div class="row" style="align-items:stretch">${big(L.length,"autorizaram",`${rate}% de quem contactámos`)}${big(C.length,"contactados","nunca 2 vezes")}${big(Q.length,"na fila","enviadas às 19h41, até 20/dia")}${big(por.length,"respostas por aprovar","precisam do teu OK")}</div>
+    ${por.length?`<div class="card bad"><h3>Por aprovar (fala com o Claude)</h3>${tbl(["De","Recebido","Data"],por.map(x=>[esc(x["@"]||x.de),esc(x.recebido),dd(x.data)]))}</div>`:""}
+    <div class="card"><h3>Autorizaram</h3>${tbl(["Jogador","Conta","Resposta","Data"],L.map(x=>[esc(x.name),`<a href="https://www.instagram.com/${esc(String(x.handle).replace("@",""))}/" target="_blank" rel="noopener">${esc(x.handle)}</a>`,esc(x.yes),dd(x.date)]))}</div>
+    <div class="card"><h3>Torneios autorizados (vídeos)</h3>${tbl(["Torneio","Conta","Desde","Resposta"],T.map(x=>[esc(x.match),esc(x.handle),dd(x.since),esc(x.yes)]))}</div>
+    <div class="card"><h3>Fotos</h3><p class="mut">Guardadas do Instagram de quem autorizou: ${G.length} · à espera de foto: ${P.length} · pedidos ao browser: ${(ped||[]).filter(x=>(x.sport||"tennis")===sp).length}</p>
+      ${tbl(["Jogador","Crédito","Guardada"],G.slice(-10).reverse().map(x=>[esc(x.player),esc(x.credit),dd(x.saved)]))}</div>
+    <div class="card"><h3>Fila para contactar</h3>${tbl(["Conta","Jogador","Ranking","Origem","Desde"],Q.map(([h,x])=>[esc(h),esc(x.player),x.rank??"—",x.post==="fixture"?"jogo marcado":"post",dd(x.since)]))}</div>
+    <div class="card"><h3>Respostas (${R.length})</h3>${tbl(["De","Recebido","Resposta","Data"],R.slice().reverse().slice(0,20).map(x=>[esc(x["@"]||x.de),esc(x.recebido),esc(x.resposta),dd(x.data)]))}</div>
+    <div class="card"><h3>Avisos de colaboração e contas encontradas</h3><p class="mut">Avisos enviados: ${Object.keys(av||{}).length} posts · contas novas encontradas pela tarefa das 10h41: ${H.length}</p>${tbl(["Jogador","Conta"],H.slice(-15).map(([n,h])=>[esc(n),esc(h)]))}</div>`}
+
+// ---- Content Pool (só metadados: nada de imagens nem vídeos da Red Bull no painel)
+async function rbcp(){
+  const [ph,vi,nd,vn]=await Promise.all([rd("rbcp/photos.json",{}),rd("rbcp/video_inbox.json",[]),rd("rbcp/needs.json",[]),rd("rbcp/video_needs.json",[])]);
+  const now=Date.now(),exp=(d,days)=>{const t=new Date(d+"T00:00:00Z").getTime()+days*864e5;return Math.round((t-now)/864e5)};
+  const P=Object.entries(ph).map(([id,x])=>({id,...x,left:exp(x.downloaded,182)})).sort((a,b)=>a.left-b.left);
+  const V=(vi||[]).map(x=>({...x,left:exp(x.downloaded,7)})).sort((a,b)=>a.left-b.left);
+  const tag=n=>n<0?`<span class="bad">expirou</span>`:n<=2?`<span class="bad">${n} dias</span>`:`${n} dias`;
+  $("#main").innerHTML=`<div class="row" style="align-items:stretch">${big(P.filter(x=>x.left>=0).length,"fotos válidas","EDITORIAL, 6 meses")}${big(V.filter(x=>x.left>=0).length,"vídeos válidos","NEWS, 7 dias")}${big((nd||[]).length,"fotos pedidas","")}${big((vn||[]).length,"vídeos pedidos","")}</div>
+    <div class="card"><p class="mut">Regra da Red Bull ("AI Prohibition"): o painel só mostra a lista, nunca o conteúdo. As fotos e vídeos fora da licença saem sozinhos do repositório. Busca: tarefa do Claude, seg e qui às 17h29.</p></div>
+    <div class="card"><h3>Vídeos</h3>${tbl(["Título","Evento","Recebido","Expira em"],V.map(x=>[esc(x.title),esc(x.event),dd(x.downloaded),tag(x.left)]))}</div>
+    <div class="card"><h3>Fotos (as 15 mais perto de expirar)</h3>${tbl(["Jogadores / título","Evento","Recebida","Expira em"],P.slice(0,15).map(x=>[esc((x.persons||[]).join(", ")||x.title||"—"),esc(x.event||"—"),dd(x.downloaded),tag(x.left)]))}
+      <p class="mut">Por evento: ${Object.entries(P.reduce((a,x)=>{const k=x.event||"sem evento";a[k]=(a[k]||0)+1;return a},{})).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${esc(k)} (${n})`).join(" · ")}</p></div>
+    <div class="card"><h3>Pedidas</h3>${tbl(["Jogador","Porquê"],(nd||[]).slice(0,30).map(x=>[esc(x.name),esc(x.why)]))}</div>`}
+
+// ---- Calendário (o que sai e quando)
+async function agenda(){
+  const L=lisbonNow(),d0=new Date(L.day+"T12:00:00Z");
+  const SEASON={"2026-12-15":"2026 in review · top 20 novo (18h)","2026-12-18":"2026 in review · campeões mais novos (18h)","2026-12-21":"Challenger season (18h)","2026-12-22":"2026 in review · países (18h)","2026-12-29":"2026 in review · números (18h)"};
+  const ONCE={"2026-12-21":["Apagar ramos de teste do repositório privado (lembrete)"],"2027-01-03":["Arranque da newsletter de padel (19h)"],"2027-01-15":["Decisões sobre o Google"],"2027-01-18":["Comparar o alcance do ténis depois do inverno (lembrete)"]};
+  const rows=[];
+  for(let i=0;i<21;i++){const d=new Date(d0.getTime()+i*864e5),k=d.toISOString().slice(0,10),w=d.getUTCDay(),ev=[];
+    if(sport!=="padel"&&SEASON[k])ev.push(SEASON[k]);
+    if(w===1)ev.push(sport==="padel"?"Highlights semanais (Reel)":"Relatório semanal do Instagram (05:23)");
+    if(w===0)ev.push(sport==="padel"?(k>="2027-01-03"?"Newsletter de padel (19h)":"Padel na newsletter de ténis (19h)"):"Newsletter de ténis (19h)");
+    if(sport==="padel"&&(w===1||w===4))ev.push("Content Pool: busca de fotos e vídeos (17h29)");
+    if(w===1||w===3||w===5)ev.push("Ronda de comentários (16h05)");
+    if(w===1)ev.push("Pedidos de vídeos aos torneios (segunda)");
+    ev.push("Contactos novos (19h41) · respostas (9h41 e 19h41)");
+    for(const x of ONCE[k]||[])ev.push("<b>"+x+"</b>");
+    rows.push([d.toLocaleDateString("pt-PT",{weekday:"short",day:"2-digit",month:"2-digit",timeZone:"UTC"}),ev.join("<br>")])}
+  $("#main").innerHTML=`<div class="card"><h3>Próximas 3 semanas (${sport==="padel"?"padel":"ténis"})</h3><p class="mut">Posts e stories saem de hora a hora conforme os jogos (máx. 3 posts e 3 stories por dia por conta).</p>${tbl(["Dia","O que sai"],rows)}</div>`}
+
 async function newsletterPadel(){
   // 15/12/2026: newsletter própria do padel (conta Buttondown "Beyond Padel"), arranca a 3/1/2027
   const sf=await readFile("newsletter_padel_state.json").catch(()=>({data:{}}));
@@ -252,7 +400,7 @@ async function newsletterPadel(){
 
 async function padelEstado(){
   const [st,runs,hs]=await Promise.all([readFile("padel/data/state.json").catch(()=>({data:{}})),api("runs").catch(()=>[]),readFile("padel/data/history/state.json").catch(()=>({data:{}}))]);
-  const H=hs.data||{};
+  const H=hs.data||{};H.left=Object.keys(H.lists||{}).length?H.left:"a começar";
   if(!cache.vars){cache.vars=await api("vars").catch(()=>({}))}
   const V=cache.vars||{},on=["1","true","yes","on"].includes(String(V.PADEL_PUBLISH||"").toLowerCase());
   const S=st.data||{},rd=S.req_by_day||{},days=Object.keys(rd).sort().slice(-7);
@@ -260,7 +408,7 @@ async function padelEstado(){
   const lastlog=(S.last_log||[]).map(x=>`<div class="mut">${esc(Array.isArray(x)?x.join(" → "):String(x))}</div>`).join("");
   $("#main").innerHTML=pubCard("padel","@beyond100.padel",on,`Muda em Definições → Padel (PADEL_PUBLISH). Só saem jogos com foto livre de um dos vencedores: Premier Padel e FIP Platinum/Gold a partir dos quartos, FIP Silver a partir das meias, e surpresas. Máximo ${esc(V.PADEL_MAX_POSTS_PER_DAY||"3")} resultados por dia (${esc(V.PADEL_FIP_MAX_PER_DAY||"2")} nos dias só com FIP).`,"/padel/index.html")
     +`<div class="card"><h3>Quota da Padel API (limite 2000/dia)</h3>${reqs}${lastlog?`<details><summary class="mut">Últimos pedidos</summary>${lastlog}</details>`:""}</div>`
-    +`<div class="card"><h3>Histórico desde 2018</h3><p class="mut">Torneios por ler: <b>${H.left??"—"}</b> · pedidos na última atualização: ${H.last_requests??"—"} (máx. 30 por atualização, à parte da quota acima). A API publica os quadros antigos até 24/12 (FIP) e 31/12 (World Padel Tour); o que for lido antes volta a ser lido uma vez depois de 1/1. Serve para "Career since 2018" nas fichas e confrontos diretos nas legendas. FIP Bronze: só no site e nos contactos.</p></div>`+runsCard(runs)}
+    +`<div class="card"><h3>Histórico desde 2018</h3><p class="mut">Torneios por ler: <b>${H.left??"—"}</b> · pedidos na última atualização: ${H.last_requests??"—"} (máx. 30 por atualização, à parte da quota acima). A API publica os quadros antigos até 24/12 (FIP) e 31/12 (World Padel Tour); o que for lido antes volta a ser lido uma vez depois de 1/1. Serve para "Career since 2018" nas fichas e confrontos diretos nas legendas. FIP Bronze: só no site e nos contactos.</p></div>`}
 
 async function padelPosts(){
   const q=await readFile("padel/data/posts.json").catch(()=>({data:null}));
@@ -412,10 +560,12 @@ async function estado(){
     <button class="eok" data-id="${esc(p.id)}" style="font-size:12px;padding:4px 9px">${a.state==="ok"?"Desfazer":"Aprovar"}</button>
     ${p.kind==="comment"?`<button class="ecp" data-id="${esc(p.id)}" style="font-size:12px;padding:4px 9px">Copiar</button><button class="edone" data-id="${esc(p.id)}" style="font-size:12px;padding:4px 9px">Já publiquei</button>`:""}
     <button class="eno" data-id="${esc(p.id)}" style="font-size:12px;padding:4px 9px">Rejeitar</button></td></tr>`};
-  const cmCard=`<div class="card"><h3>Comentários e respostas propostos (${props.length})</h3>${props.length?`<table>${props.map(engRow).join("")}</table>
+  const cmCard=`<details class="card"${props.some(p=>p.kind==="reply")?" open":""}><summary><b>Comentários e respostas propostos (${props.length})</b> <span class="mut">· os comentários são publicados pela ronda do Claude (seg, qua, sex)</span></summary>${props.length?`<table>${props.map(engRow).join("")}</table>
     <p class="mut">Podes editar o texto antes de aprovar. Respostas nas nossas publicações saem pela API na hora seguinte. Comentários em publicações de outras contas: o Claude publica-os no browser na conversa diária, ou copias, publicas à mão e carregas em "Já publiquei".</p>`:'<p class="mut">Sem propostas. São feitas uma vez por dia (a partir das 15h).</p>'}
-    <p class="mut">Comentários por responder nas nossas publicações: ${(icm.pending||[]).length}.</p></div>`;
-  $("#main").innerHTML=igCard+cmCard+repCard+aiCard+quotaCard+credCard+runsCard(runs)+`
+    <p class="mut">Comentários por responder nas nossas publicações: ${(icm.pending||[]).length}.</p></details>`;
+  const recentErr=sp.credit_error&&(Date.now()-new Date(sp.credit_error.slice(0,10)).getTime())<7*864e5;
+  const credLow=recentErr||(/a acabar/.test(cred)&&last7.some(k=>(days[k].usd||0)>0));   // só aparece quando há gasto e está a acabar, ou recusa recente
+  $("#main").innerHTML=cmCard+aiCard+quotaCard+(credLow?credCard:"")+`
   <div class="card"><h3>Torneios sem categoria (últimos 14 dias)</h3>${m.length?`<p class="mut">Acrescenta-os no separador Categorias.</p>`+m.map(x=>`<div>${esc(x.tournament)} <span class="mut">${esc(x.date)}</span></div>`).join(""):'<p class="ok">Todos têm categoria.</p>'}</div>`;engWire()}
 
 function engCard(){}
@@ -463,7 +613,7 @@ async function visitas(days){
   ${srcHtml}
   <div class="card"><h3>De onde vêm</h3>${T(d.refs,"refererHost")}</div>
   <div class="card"><h3>Países</h3>${T(d.countries,"countryName")}</div>
-  <div class="card"><h3>Dispositivos</h3>${T(d.devices,"deviceType")}</div>
+
   <p class="mut">Dados do Cloudflare Web Analytics: sem cookies e sem dados pessoais. Ao fim de poucos minutos de uma visita já aparece.</p>`;
   $("#main").onclick=e=>{const b=e.target.closest("button[data-d]");if(b){sessionStorage.setItem("vd",b.dataset.d);visitas(Number(b.dataset.d))}}}
 
@@ -484,7 +634,7 @@ async function google(){
   const pop=p.data?Object.entries((pd?p.data.padel:p.data.tennis)||{}).sort((a,b)=>b[1]-a[1]).slice(0,15):[];
   $("#main").innerHTML=`<div class="row"><div class="card" style="flex:1"><h3>${n(imp)}</h3><span class="mut">vezes que aparecemos no Google (28 dias${BS?(pd?", padel":", ténis"):""})</span></div>
    <div class="card" style="flex:1"><h3>${n(clk)}</h3><span class="mut">cliques</span></div><div class="card" style="flex:1"><h3>${pos(ap)}</h3><span class="mut">posição média</span></div></div>
-   ${pd?todoCard(BS&&BS.todo):todoCard(d.todo)+testsCard(d.title_tests)}
+   ${pd?todoCard(BS&&BS.todo):todoCard(d.todo)}
    ${trendCard((BS&&BS.daily)||d.daily)}
    ${healthCard(d.health)}
    <div class="card" style="border:2px solid var(--v)"><h3>Oportunidades</h3><p class="mut">Pesquisas em que já aparecemos na 1.ª ou 2.ª página mas ninguém clicou: melhorar o título e a página destes jogadores dá cliques.</p>
@@ -631,8 +781,7 @@ function acoes(){
    ["repost.yml","Repostar jogo","Refaz o post de um jogo.",{match_id:["Número do jogo",""]}],
    ["fix_photos.yml","Apagar fotos","Apaga fotos. Bloquear=1: o jogador fica sem foto automática (podes pôr uma à mão em photos/). Bloquear=0: volta a ser procurada. Fotos extra: usa o nome alt/jogador-2 (só essa foto sai e nunca volta).",{names:["Nomes de ficheiro sem .jpg, separados por vírgula",""],block:["Bloquear (1=sim, 0=não)","1"]}],
    ["categorias.yml","Atualizar categorias","Lê os calendários na Wikipédia e valida.",{}],
-   ["torneios_ig.yml","Perfis dos torneios","Procura na Wikidata o Instagram dos torneios do calendário. Gravar=0 só mostra no log; Gravar=1 acrescenta os novos (nunca muda os teus).",{apply:["Gravar (1=sim, 0=não)","0"]}],
-   ["test_photos.yml","Testar fotos","Executa o teste de fotos.",{}]];
+   ["torneios_ig.yml","Perfis dos torneios","Procura na Wikidata o Instagram dos torneios do calendário. Gravar=0 só mostra no log; Gravar=1 acrescenta os novos (nunca muda os teus).",{apply:["Gravar (1=sim, 0=não)","0"]}]];
   $("#main").innerHTML=A.map(([w,t,d,inp])=>`<div class="card" data-w="${w}"><h3>${t}</h3><p class="mut">${d}</p>${Object.entries(inp).map(([k,[l,v]])=>`<div class="row"><label class="mut" style="min-width:170px">${l}</label><input data-i="${k}" value="${esc(v)}" style="flex:1"></div>`).join("")}<button class="pri">Executar</button></div>`).join("");
   $("#main").onclick=async e=>{const b=e.target.closest("button.pri");if(!b)return;const c=b.closest(".card"),inputs={};c.querySelectorAll("[data-i]").forEach(i=>{if(i.value.trim())inputs[i.dataset.i]=i.value.trim()});
     if(c.dataset.w==="repost.yml"&&!inputs.match_id)return toast("Indica o número do jogo.",true);
@@ -697,7 +846,7 @@ async function defs(){
     ["ANTHROPIC_CREDIT_DATE","x","","Data desse saldo","AAAA-MM-DD do dia em que viste o saldo."],
     ["ANTHROPIC_ALERT_USD","n","1.5","Avisar abaixo de (USD)","Quando o saldo estimado desce disto aparece um aviso."]]],
    ["Padel (@beyond100.padel)",[
-    ["PADEL_PUBLISH","b","0","Publicar no Instagram do padel","Ligado: os posts do padel são enviados ao Make (rota “Padel” → @beyond100.padel). Desligado: os cartões são feitos e ficam na fila, nada é publicado."],
+    ["PADEL_PUBLISH","b","0","Publicar no Instagram do padel","Ligado: os posts do padel são publicados no @beyond100.padel (API da Meta). Desligado: os cartões são feitos e ficam na fila, nada é publicado."],
     ["PADEL_MAX_POSTS_PER_DAY","n","3","Resultados de padel por dia","Quantos cartões de resultados do padel saem por dia (apresentação, antevisões e listas semanais não contam)."],
     ["PADEL_FIP_MAX_PER_DAY","n","2","Resultados de padel por dia (só FIP)","Nos dias sem nenhum torneio Premier Padel a decorrer, este é o máximo de resultados por dia."],
     ["PADEL_SEND_FROM","n","9","Padel: publicar a partir das (Lisboa)","Antes desta hora os posts do padel esperam."],
