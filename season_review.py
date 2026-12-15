@@ -187,7 +187,7 @@ def data():
 NICK = {"French Open": "Roland Garros", "Wimbledon Championships": "Wimbledon", "Australian Open": "Australian Open", "US Open": "US Open",
         "BNP Paribas Open": "Indian Wells", "Mutua Madrid Open": "Madrid", "Italian Open": "Rome", "Monte-Carlo Masters": "Monte-Carlo",
         "Rolex Paris Masters": "Paris", "Rolex Shanghai Masters": "Shanghai", "National Bank Open": "Canada", "Cincinnati Open": "Cincinnati",
-        "Miami Open": "Miami", "Qatar TotalEnergies Open": "Doha", "Qatar ExxonMobil Open": "Doha", "Dubai Tennis Championships": "Dubai",
+        "Miami Open": "Miami", "Grand Prix Hassan II": "Marrakech", "Grand Prix SAR La Princesse Lalla Meryem": "Rabat", "Qatar TotalEnergies Open": "Doha", "Qatar ExxonMobil Open": "Doha", "Dubai Tennis Championships": "Dubai",
         "Porsche Tennis Grand Prix": "Stuttgart", "Upper Austria Ladies Linz": "Linz", "Erste Bank Open": "Vienna", "Japan Open Tennis Championships": "Tokyo"}
 
 
