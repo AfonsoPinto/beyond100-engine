@@ -135,10 +135,7 @@ def story_champion(r, title=None, rnd=None):
     c = _who(win)
     c.update(opp=los["name"], opp_rank=los.get("rank"), sets=_sets(r), level=webapp.classify(r)[3],
              tournament=webapp.base_tournament(r.get("tournament", "")), date=_day_label(r["date"]), title=title, round=rnd)
-    img, tags = sd.champion(c)
-    h = (_who(los).get("handle") or "").lstrip("@")                    # 11/12/2026: o adversário também
-    if h and h not in {t["username"] for t in tags}:
-        tags.append({"username": h, "x": 0.5, "y": 0.8})
+    img, tags = sd.champion(c)                                         # 16/12/2026 (Afonso): nas histórias só quem ganha é marcado
     return img, tags
 
 
@@ -154,12 +151,7 @@ def story_results(day, rows):
         x.update(opp=los["name"], opp_rank=los.get("rank"), sets=_sets(r), label=_label(r))
         x["opp_handle"] = _who(los).get("handle")
         out.append(x)
-    img, tags = sd.results(_day_label(day), out)
-    # 11/12/2026 (Afonso: "há stories que não tagam os jogadores todos"): também os adversários com perfil confirmado
-    for i, x in enumerate(out):
-        h = (x.get("opp_handle") or "").lstrip("@")
-        if h and h not in {t["username"] for t in tags}:
-            tags.append({"username": h, "x": 0.35 if i == 0 else 0.6, "y": round(0.51 if i == 0 else (1130 + 110 + 160 * (i - 1)) / 1920, 3)})
+    img, tags = sd.results(_day_label(day), out)                      # 16/12/2026 (Afonso): só os vencedores, nunca quem perde
     return img, tags
 
 
