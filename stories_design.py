@@ -213,51 +213,37 @@ def watch(day_label, matches):
 
 # ------------------------------------------------------------------ Players (16/12/2026)
 def spotlight(c):
-    """Story "Player spotlight" (v2): foto num cartão grande, nome a duas cores, 3 números e botão para seguir.
-    c = {name, rank, tour, handle, photo, credit, country, record:(w,l), last:{sets, tournament}}"""
-    img = _court_lines(_grad_bg(), 18)
+    """Story "Player spotlight" (v3, estilo cartaz): foto a toda a altura, série numerada, apelido gigante em contorno,
+    números em linha e botão para seguir.  c = {name, n, rank, tour, handle, photo, credit, country, record:(w,l), last:{sets, tournament}}"""
+    img = Image.new("RGBA", (W, H), BG + (255,))
+    img.alpha_composite(mc._photo(c["photo"], (W, H), centering=(0.5, 0.22)))
+    img = mc._grad(img, 0, 460, (0, 0, 0), 190, 0)
+    img = mc._grad(img, 780, H, BG, 0, 252)
     d = ImageDraw.Draw(img, "RGBA")
     _brand(d, TOP - 10)
-    f = mc.F("black", 26); t = "PLAYER SPOTLIGHT"
-    tw = d.textlength(t, font=f) + 44
-    d.rounded_rectangle([W - MX - tw, TOP - 50, W - MX, TOP + 4], radius=27, fill=ACC)
-    d.text((W - MX - tw / 2, TOP - 23), t, font=f, fill=BG, anchor="mm")
-    # foto
-    x0, y0, x1, y1 = 60, TOP + 50, W - 60, 1190
-    ph = mc._photo(c["photo"], (x1 - x0, y1 - y0), centering=(0.5, 0.25)).convert("RGBA")
-    ph = mc._grad(ph, int((y1 - y0) * 0.55), y1 - y0, (0, 0, 0), 0, 210)
-    m = Image.new("L", ph.size, 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, ph.width - 1, ph.height - 1], radius=48, fill=255)
-    img.paste(ph, (x0, y0), m)
+    d.text((W - MX, TOP - 10), f"SPOTLIGHT  №{c.get('n') or 1:02d}", font=mc.F("black", 30), fill=ACC, anchor="rs")
+    d.line([(MX, TOP + 14), (W - MX, TOP + 14)], fill=CREAM + (120,), width=2)
+    first, last = c["name"].split()[0], (" ".join(c["name"].split()[1:]) or c["name"]).upper()
+    d.rounded_rectangle([MX, 1150, MX + 12, 1395], radius=6, fill=ACC)            # barra lima ao lado do nome
+    d.text((MX + 40, 1205), first.upper(), font=mc.F("bold", 50), fill=ACC, anchor="ls")
+    mc._paste_sq(img, last, "black", 170, CREAM + (255,), MX + 36, 1395, W - 2 * MX - 40, anchor="lb")
     d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle([x0, y0, x1, y1], radius=48, outline=ACC + (255,), width=5)
-    first, last = (c["name"].split()[0], " ".join(c["name"].split()[1:]) or c["name"])
-    d.text((x0 + 50, y1 - 175), first, font=mc._fit(d, first, "bold", 64, x1 - x0 - 100), fill=CREAM, anchor="ls")
-    mc._paste_sq(img, last.upper(), "black", 150, ACC + (255,), x0 + 46, y1 - 40, x1 - x0 - 92, anchor="lb")
-    d = ImageDraw.Draw(img, "RGBA")
-    meta = "  ·  ".join(x for x in [c.get("country") or "", c.get("tour") or ""] if x.strip())
-    d.text((MX, 1262), meta, font=mc.F("semi", 34), fill=SOFT, anchor="ls")
-    # 3 números
-    tiles = []
+    meta = "  ·  ".join(x for x in [c.get("country") or "", c.get("tour") or "", c.get("handle") or ""] if x)
+    d.text((MX, 1450), meta, font=mc._fit(d, meta, "semi", 32, W - 2 * MX), fill=CREAM, anchor="ls")
+    stats = []
     if c.get("rank"):
-        tiles.append((f"#{c['rank']}", ((c.get("tour") or "") + " ranking").strip()))
+        stats.append((f"#{c['rank']}", "RANKING"))
     if c.get("record"):
-        tiles.append((f"{c['record'][0]}–{c['record'][1]}", "W–L we tracked"))
+        stats.append((f"{c['record'][0]}–{c['record'][1]}", "W–L TRACKED"))
     if c.get("last"):
-        tiles.append((c["last"]["sets"], "latest win · " + (c["last"].get("tournament") or "")))
-    n = max(1, len(tiles)); gap = 20
-    tw = (W - 2 * MX - gap * (n - 1)) / n
-    x = MX
-    for k, (a, b) in enumerate(tiles):
-        big = k == n - 1
-        d.rounded_rectangle([x, 1295, x + tw, 1465], radius=32, fill=(MID + (255,)))
-        d.text((x + 30, 1390), a, font=mc._fit(d, a, "black", 64, tw - 60), fill=ACC if big else CREAM, anchor="ls")
-        d.text((x + 30, 1437), b, font=mc._fit(d, b, "semi", 24, tw - 60), fill=SOFT, anchor="ls")
-        x += tw + gap
-    if c.get("handle"):
-        t = f"Follow {c['handle']}"
-        fb = mc._fit(d, t, "black", 44, W - 2 * MX - 80)
-        bw = d.textlength(t, font=fb) + 90
-        d.rounded_rectangle([W / 2 - bw / 2, 1485, W / 2 + bw / 2, 1565], radius=50, fill=CREAM)
-        d.text((W / 2, 1525), t, font=fb, fill=BG, anchor="mm")
+        stats.append((c["last"]["sets"], ("LAST WIN · " + (c["last"].get("tournament") or "")).upper()))
+    n = max(1, len(stats)); cw = (W - 2 * MX) / n
+    d.line([(MX, 1480), (W - MX, 1480)], fill=CREAM + (90,), width=2)
+    for k, (a, b) in enumerate(stats):
+        x = MX + k * cw + (0 if k == 0 else 26)
+        if k:
+            d.line([(MX + k * cw, 1496), (MX + k * cw, 1566)], fill=CREAM + (90,), width=2)
+        d.text((x, 1542), a, font=mc._fit(d, a, "black", 52, cw - 40), fill=ACC if k == n - 1 else CREAM, anchor="ls")
+        d.text((x, 1570), b, font=mc._fit(d, b, "bold", 19, cw - 40), fill=SOFT, anchor="ls")
     _footer(d, c.get("credit"))
-    return img.convert("RGB"), _tag(c.get("handle"), W / 2, 650)
+    return img.convert("RGB"), _tag(c.get("handle"), W / 2, 600)
