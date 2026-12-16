@@ -340,7 +340,11 @@ def run(out_dir="out", force=False):
     with open(os.path.join(out_dir, "weekly", "caption.txt"), "w", encoding="utf-8") as f:
         f.write(cap)
     queue = [c for c in queue if c["id"] != week_id]
-    queue.append({"id": week_id, "kind": "weekly", "images": names, "caption": cap, "sent": False,
+    fin = [r["p%d" % r["winner"]]["name"] for r in wd["finals"][:5] if r.get("winner") in (1, 2)]
+    cl = wd.get("closest")
+    duo = [cl["p1"]["name"], cl["p2"]["name"]] if cl else []
+    tags = [fin, fin if wd["finals"] else [], duo] + [[]] * max(0, len(names) - 3)                # 16/12: vencedores marcados
+    queue.append({"id": week_id, "kind": "weekly", "images": names, "caption": cap, "sent": False, "tags": tags[:len(names)],
                   "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime())})
     with open(CAROUSELS_FILE, "w", encoding="utf-8") as f:
         json.dump(queue[-20:], f, ensure_ascii=False, indent=2)

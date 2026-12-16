@@ -548,6 +548,80 @@ def caption_from_pending(facts_path):
     return _mention(make_caption(p["kind"], p["facts"]), p.get("mention"), p.get("tournament"))
 
 
+def _names(o, out):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k in ("name", "winner", "runner_up", "loser") and isinstance(v, str):
+                out.append(v)
+            else:
+                _names(v, out)
+    elif isinstance(o, (list, tuple)):
+        for v in o:
+            _names(v, out)
+    return out
+
+
+def tag_players(png_path, names, sport="tennis", keep_tournament=True):
+    """16/12/2026 (Afonso: "Não temos tags"): cartões com vários jogadores marcam TODOS os que têm conta conhecida (máx. 20, limite
+    do Instagram). Escreve/acrescenta a 1.ª linha do .tag; a 2.ª (torneio) mantém-se. Devolve a lista de contas."""
+    try:
+        if sport == "padel":
+            from padel import posts as _pp
+            hf = lambda n: _pp.handle(n) if hasattr(_pp, "handle") else None
+        else:
+            import result_card as _rc
+            hf = _rc.handle_of
+    except Exception:
+        return []
+    hs = []
+    for n in names or []:
+        try:
+            h = hf(n)
+        except Exception:
+            h = None
+        h = (h or "").lstrip("@")
+        if h and h not in hs:
+            hs.append(h)
+    hs = hs[:20]
+    try:                                              # nomes sem conta -> procurados no Instagram pela tarefa (10h41)
+        miss = []
+        for n in names or []:
+            try:
+                ok = hf(n)
+            except Exception:
+                ok = None
+            if n and not ok and n not in miss:
+                miss.append(n)
+        if miss and sport == "tennis":
+            mf = "tags_em_falta_tenis.json"
+            try:
+                d = json.load(open(mf, encoding="utf-8"))
+            except (OSError, ValueError):
+                d = {}
+            k = "card-" + os.path.splitext(os.path.basename(png_path))[0]
+            d[k] = {"jogadores": miss[:20], "desde": (d.get(k) or {}).get("desde") or __import__("time").strftime("%Y-%m-%d", __import__("time").gmtime())}
+            json.dump(d, open(mf, "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
+    except Exception:
+        pass
+    fp = os.path.splitext(png_path)[0] + ".tag"
+    old = ["", ""]
+    try:
+        old = (open(fp, encoding="utf-8").read().split("\n") + ["", ""])[:2]
+    except OSError:
+        pass
+    for h in old[0].split():
+        if h and h not in hs and len(hs) < 20:
+            hs.insert(0, h)
+    if hs or old[1].strip():
+        with open(fp, "w", encoding="utf-8") as f:
+            f.write(" ".join(hs) + "\n" + (old[1].strip() if keep_tournament else ""))
+    return hs
+
+
+def tag_from_facts(png_path, facts, sport="tennis"):
+    return tag_players(png_path, _names(facts, []), sport)
+
+
 def save_caption(png_path, kind, facts, mention=None, tournament=None):
     path = os.path.splitext(png_path)[0] + ".txt"
     with open(path, "w", encoding="utf-8") as f:

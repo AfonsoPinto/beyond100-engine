@@ -118,9 +118,10 @@ def _user_tags(tag):
     pl, tn = tag if isinstance(tag, tuple) else (tag, "")
     out = []
     pls = [x.lstrip("@") for x in (pl or "").split() if x.strip("@")]
-    xs = [0.5] if len(pls) == 1 else [0.25, 0.75]          # antevisão: um jogador de cada lado
-    for u, x in zip(pls, xs):
-        out.append({"username": u, "x": x, "y": 0.45})        # a API quer o nome sem "@"
+    pls = pls[:20]                                          # limite do Instagram
+    xs = [0.5] if len(pls) == 1 else [0.25, 0.75] if len(pls) == 2 else [round(0.1 + 0.8 * i / (len(pls) - 1), 3) for i in range(len(pls))]
+    for i, (u, x) in enumerate(zip(pls, xs)):               # 3+ (cartões com vários jogadores, 16/12): espalhados em duas linhas
+        out.append({"username": u, "x": x, "y": 0.45 if len(pls) <= 2 else (0.4 if i % 2 == 0 else 0.6)})
     if tn:
         out.append({"username": tn.lstrip("@"), "x": 0.5, "y": 0.12})
     return json.dumps(out) if out else ""
@@ -253,6 +254,28 @@ def _backend():
     return "graph" if ig_api.available("tennis") else os.environ.get("PUBLISH_BACKEND", "webhook")
 
 
+def _carousel_tags(c):
+    """16/12/2026 (Afonso: "Não temos tags"): marcações por slide. c["tags"] = [[nomes] por slide] (rising/weekly);
+    o carrossel do dia usa o .tag de cada resultado."""
+    out = []
+    for i, img in enumerate(c.get("images") or []):
+        names = (c.get("tags") or [])[i] if i < len(c.get("tags") or []) else None
+        if names:
+            hs = []
+            try:
+                import result_card as _rc
+                for n in names:
+                    h = (_rc.handle_of(n) or "").lstrip("@")
+                    if h and h not in hs:
+                        hs.append(h)
+            except Exception:
+                pass
+            out.append(_user_tags((" ".join(hs), "")) or None)
+        else:
+            out.append(_user_tags(_tag({"image": img})) or None)
+    return out if any(out) else None
+
+
 def _send_carousels():
     """Carrosséis (ex.: resumo semanal): webhook próprio com image_urls e image_1..image_10."""
     try:
@@ -285,7 +308,7 @@ def _send_carousels():
             if _backend() == "graph":
                 import ig_api, ig_status
                 try:
-                    mid = ig_api.publish_carousel("tennis", urls, c["caption"][:2200])
+                    mid = ig_api.publish_carousel("tennis", urls, c["caption"][:2200], _carousel_tags(c))
                     ig_status.record("tennis", c["id"], True, mid)
                     c["ig_id"] = mid                 # 8/12/2026: para ligar às estatísticas sem adivinhar pela hora
                 except ig_api.IGError as er:

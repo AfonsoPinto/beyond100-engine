@@ -537,6 +537,7 @@ def qualifier_posts(out_dir="out", force=False):
     facts = {"week": pid[-8:], "players": [{"name": r["name"], "ranking": r["rank"], "tournament": r["tournament"], "main_draw_wins": r["wins"],
                                              "still_in": r["alive"], "tour": r["lg"].upper()} for r in rows[:6]]}
     captions.save_caption(png, "qualwatch", facts)
+    captions.tag_from_facts(png, facts)
     posts.setdefault(time.strftime("%Y-%m-%d", time.gmtime()), []).append({"id": pid, "score": 0, "reasons": ["qualwatch"], "file": pid + ".png"})
     with open(rc.POSTS_FILE, "w", encoding="utf-8") as f:
         json.dump(posts, f, ensure_ascii=False, indent=2)
@@ -591,6 +592,7 @@ def weekly_post(kind, out_dir="out", force=False):
         print(f"{kind}: dados insuficientes esta semana.")
         return None
     captions.save_caption(png, kind, facts)
+    captions.tag_from_facts(png, facts)
     today = time.strftime("%Y-%m-%d", time.gmtime())
     posts.setdefault(today, []).append({"id": pid, "score": 0, "reasons": [kind], "file": pid + ".png"})
     with open(rc.POSTS_FILE, "w", encoding="utf-8") as f:
@@ -736,6 +738,7 @@ def monthly_records_post(out_dir="out", force=False):
              "leaders": {g: {SHORT[k].lower(): {"name": rec[g][k][0]["name"], "value": rec[g][k][0][k]} for k, _ in cats if rec[g].get(k)}
                          for g in ("men", "women")}}
     captions.save_caption(png, "records", facts)
+    captions.tag_from_facts(png, facts)
     today = time.strftime("%Y-%m-%d", time.gmtime())
     posts.setdefault(today, []).append({"id": pid, "score": 0, "reasons": ["records"], "file": pid + ".png"})
     with open(rc.POSTS_FILE, "w", encoding="utf-8") as f:

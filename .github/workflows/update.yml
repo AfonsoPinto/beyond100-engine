@@ -244,7 +244,7 @@ jobs:
           ENGAGE_AUTO_REPLY="${{ vars.ENGAGE_AUTO_REPLY || '1' }}" python ig_engage.py send || echo "comentários: envio falhou (ignorado)"
       - name: Save sent flags
         run: |
-          bash _engine/save_state.sh "Update posts" posts.json carousels.json stories.json spend.json llm_usage.json ig_status.json ig_comments.json ig_engage.json padel/data/posts.json padel/data/stories.json reels.json
+          bash _engine/save_state.sh "Update posts" posts.json carousels.json stories.json spend.json llm_usage.json ig_status.json ig_comments.json ig_engage.json padel/data/posts.json padel/data/stories.json reels.json tags_em_falta_tenis.json
       - name: Credit check (estimated Anthropic balance)
         env:
           ANTHROPIC_CREDIT_USD: ${{ vars.ANTHROPIC_CREDIT_USD }}
