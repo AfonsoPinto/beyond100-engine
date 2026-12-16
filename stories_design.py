@@ -209,3 +209,38 @@ def watch(day_label, matches):
     credits = " · ".join(dict.fromkeys(p.get("credit") for m in matches[:3] for p in (m["a"], m["b"]) if p.get("credit") and p.get("photo")))
     _footer(d, ("Photos: " + credits) if credits else None)
     return img.convert("RGB"), tags
+
+
+# ------------------------------------------------------------------ Players (16/12/2026)
+def spotlight(c):
+    """Story "Player spotlight": um jogador que nos autorizou, com a foto que ele publicou.
+    c = {name, rank, handle, photo, credit, country, record:(w,l), last:{text, sets, won}, tournament}"""
+    img = Image.new("RGBA", (W, H), BG + (255,))
+    img.alpha_composite(mc._photo(c["photo"], (W, H), centering=(0.5, 0.25)))
+    img = mc._grad(img, 0, 520, (0, 0, 0), 170, 0)
+    img = mc._grad(img, 760, H, BG, 0, 252)
+    d = ImageDraw.Draw(img, "RGBA")
+    _brand(d, TOP + 30, "PLAYERS")
+    y = 1180
+    mc._paste_sq(img, "SPOTLIGHT", "black", 220, ACC + (255,), MX - 6, y - 250, W - 2 * MX + 12, anchor="lb")
+    mc._paste_sq(img, (c["name"] or "").upper(), "black", 140, CREAM + (255,), MX, y - 30, W - 2 * MX, anchor="lb")
+    d = ImageDraw.Draw(img, "RGBA")
+    meta = "  ·  ".join(x for x in [c.get("country") or "", f"#{c['rank']}" if c.get("rank") else "", c.get("handle") or ""] if x)
+    d.text((MX, y + 20), meta, font=mc.F("semi", 32), fill=SOFT, anchor="ls")
+    tiles = []
+    if c.get("record"):
+        tiles.append((f"{c['record'][0]}–{c['record'][1]}", "matches we tracked"))
+    if c.get("last"):
+        tiles.append((c["last"]["sets"], "latest win · " + (c.get("tournament") or "")))
+    x = MX
+    tw = (W - 2 * MX - 24) / max(1, len(tiles))
+    for a, b in tiles:
+        d.rounded_rectangle([x, y + 60, x + tw, y + 250], radius=32, fill=MID + (235,))
+        d.text((x + 34, y + 160), a, font=mc._fit(d, a, "black", 72, tw - 68), fill=CREAM, anchor="ls")
+        d.text((x + 34, y + 215), b, font=mc._fit(d, b, "semi", 28, tw - 68), fill=SOFT, anchor="ls")
+        x += tw + 24
+    if c.get("handle"):
+        t = f"Give {c['name'].split()[0]} a follow  →  {c['handle']}"
+        d.text((MX, y + 330), t, font=mc._fit(d, t, "bold", 36, W - 2 * MX), fill=ACC, anchor="ls")
+    _footer(d, c.get("credit"))
+    return img.convert("RGB"), _tag(c.get("handle"), W / 2, 700)
