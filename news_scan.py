@@ -112,6 +112,36 @@ VERIFY = (
 )
 
 
+def data_ok(story):
+    """16/12/2026 (Afonso): títulos, subidas no ranking e surpresas confirmados pelos NOSSOS dados (resultados e ranking oficial
+    guardados) dispensam a regra das 2 fontes; basta 1 artigo. Lesões e retiros não (continuam a precisar de fonte oficial)."""
+    import unicodedata
+    plain = lambda t: "".join(c for c in unicodedata.normalize("NFKD", t or "") if not unicodedata.combining(c)).lower().strip()
+    cat = story.get("category")
+    if cat in SENSITIVE or not story.get("sources"):
+        return False
+    names = {plain(p.get("name")) for p in story.get("players") or [] if p.get("name")}
+    if not names:
+        return False
+    cut = (datetime.date.today() - datetime.timedelta(days=4)).isoformat()
+    res = [r for r in load("results.json", []) + load("archive.json", []) if (r.get("date") or "") >= cut and r.get("winner") in (1, 2)]
+    won = [r for r in res if plain((r.get("p%d" % r["winner"]) or {}).get("name")) in names]
+    if cat == "first_title":
+        return any((r.get("round") or "").strip().lower() in ("final", "finals") for r in won)
+    if cat == "upset":
+        def gap(r):
+            w, l = r["p%d" % r["winner"]], r["p%d" % (3 - r["winner"])]
+            rw, rl = w.get("rank") or w.get("ranking"), l.get("rank") or l.get("ranking")
+            return isinstance(rw, int) and isinstance(rl, int) and rw >= 2 * rl
+        return any(gap(r) for r in won)
+    if cat in ("ranking", "comeback"):
+        nums = set(re.findall(r"\d+", (story.get("headline") or "") + " " + (story.get("summary") or "")))
+        for line in official_ranks([p.get("name") for p in story.get("players") or []]):
+            if set(re.findall(r"No\. (\d+)", line)) & nums:
+                return True
+    return False
+
+
 def official_ranks(names):
     """11/11/2026: ranking oficial (ESPN, já guardado em espn_rank.json) dos jogadores da notícia, para a verificação não falhar
     quando os jornais não concordam (caso Dart: 83 vs 84)."""
@@ -134,6 +164,14 @@ def find_photo(players):
         import fetch_photos
     except Exception:
         return None
+    try:                                              # 16/12/2026 (Afonso): quem nos autorizou usa a foto que publicou
+        import authorised as _au
+        for p in players:
+            ph = _au.photo(p.get("name", ""), "tennis", repeat_days=0)
+            if ph:
+                return ph[0], ph[1], p["name"]
+    except Exception as e:
+        print("Notícias: fotos autorizadas falharam:", type(e).__name__)
     for p in players:
         name = p.get("name", "")
         if not name:
@@ -286,9 +324,9 @@ def main():
     today = datetime.date.today().isoformat()
     try:
         max_day = int(os.environ.get("NEWS_MAX_PER_DAY") or 1)
-        gap_h = float(os.environ.get("NEWS_SCAN_HOURS") or 48)
+        gap_h = float(os.environ.get("NEWS_SCAN_HOURS") or 24)
     except ValueError:
-        max_day, gap_h = 1, 20
+        max_day, gap_h = 1, 24
     if not force:
         if sum(1 for i in log["items"] if i.get("date") == today and i.get("status") == "posted") >= max_day:
             print("Notícias: já houve notícia hoje.")
@@ -330,7 +368,7 @@ def main():
             why = "texto demasiado longo"
         elif age > 3 or age < 0:
             why = "fora dos últimos 3 dias"
-        elif not source_ok(st):
+        elif not (source_ok(st) or data_ok(st)):
             why = "fontes insuficientes (precisa de fonte oficial ou 2 meios reconhecidos; lesões/retiros: oficial + 2)"
         elif any(n.lower() in recent for n in names):
             why = "jogador já noticiado nos últimos 14 dias"
@@ -338,6 +376,15 @@ def main():
             ph = find_photo(st.get("players", []))
             if not ph:
                 why = "sem foto licenciada de nenhum dos jogadores (as notícias têm sempre foto)"
+                try:                                  # autorizado sem foto guardada: pede-a; a notícia volta a ser vista na próxima pesquisa
+                    import authorised as _au
+                    for n in names:
+                        if _au.entry(n, "tennis"):
+                            _au.need_photo(f"news-{re.sub(r'[^a-z0-9]+', '-', n.lower())}", n, "tennis")
+                            why = "à espera da foto do jogador autorizado (pedida)"
+                            break
+                except Exception:
+                    pass
             else:
                 st["_photo"] = ph
         if why:
