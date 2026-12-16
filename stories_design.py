@@ -213,34 +213,51 @@ def watch(day_label, matches):
 
 # ------------------------------------------------------------------ Players (16/12/2026)
 def spotlight(c):
-    """Story "Player spotlight": um jogador que nos autorizou, com a foto que ele publicou.
-    c = {name, rank, handle, photo, credit, country, record:(w,l), last:{text, sets, won}, tournament}"""
-    img = Image.new("RGBA", (W, H), BG + (255,))
-    img.alpha_composite(mc._photo(c["photo"], (W, H), centering=(0.5, 0.25)))
-    img = mc._grad(img, 0, 520, (0, 0, 0), 170, 0)
-    img = mc._grad(img, 760, H, BG, 0, 252)
+    """Story "Player spotlight" (v2): foto num cartão grande, nome a duas cores, 3 números e botão para seguir.
+    c = {name, rank, tour, handle, photo, credit, country, record:(w,l), last:{sets, tournament}}"""
+    img = _court_lines(_grad_bg(), 18)
     d = ImageDraw.Draw(img, "RGBA")
-    _brand(d, TOP + 30, "PLAYERS")
-    y = 1180
-    mc._paste_sq(img, "SPOTLIGHT", "black", 220, ACC + (255,), MX - 6, y - 250, W - 2 * MX + 12, anchor="lb")
-    mc._paste_sq(img, (c["name"] or "").upper(), "black", 140, CREAM + (255,), MX, y - 30, W - 2 * MX, anchor="lb")
+    _brand(d, TOP - 10)
+    f = mc.F("black", 26); t = "PLAYER SPOTLIGHT"
+    tw = d.textlength(t, font=f) + 44
+    d.rounded_rectangle([W - MX - tw, TOP - 50, W - MX, TOP + 4], radius=27, fill=ACC)
+    d.text((W - MX - tw / 2, TOP - 23), t, font=f, fill=BG, anchor="mm")
+    # foto
+    x0, y0, x1, y1 = 60, TOP + 50, W - 60, 1190
+    ph = mc._photo(c["photo"], (x1 - x0, y1 - y0), centering=(0.5, 0.25)).convert("RGBA")
+    ph = mc._grad(ph, int((y1 - y0) * 0.55), y1 - y0, (0, 0, 0), 0, 210)
+    m = Image.new("L", ph.size, 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, ph.width - 1, ph.height - 1], radius=48, fill=255)
+    img.paste(ph, (x0, y0), m)
     d = ImageDraw.Draw(img, "RGBA")
-    meta = "  ·  ".join(x for x in [c.get("country") or "", f"#{c['rank']}" if c.get("rank") else "", c.get("handle") or ""] if x)
-    d.text((MX, y + 20), meta, font=mc.F("semi", 32), fill=SOFT, anchor="ls")
+    d.rounded_rectangle([x0, y0, x1, y1], radius=48, outline=ACC + (255,), width=5)
+    first, last = (c["name"].split()[0], " ".join(c["name"].split()[1:]) or c["name"])
+    d.text((x0 + 50, y1 - 175), first, font=mc._fit(d, first, "bold", 64, x1 - x0 - 100), fill=CREAM, anchor="ls")
+    mc._paste_sq(img, last.upper(), "black", 150, ACC + (255,), x0 + 46, y1 - 40, x1 - x0 - 92, anchor="lb")
+    d = ImageDraw.Draw(img, "RGBA")
+    meta = "  ·  ".join(x for x in [c.get("country") or "", c.get("tour") or ""] if x.strip())
+    d.text((MX, 1262), meta, font=mc.F("semi", 34), fill=SOFT, anchor="ls")
+    # 3 números
     tiles = []
+    if c.get("rank"):
+        tiles.append((f"#{c['rank']}", ((c.get("tour") or "") + " ranking").strip()))
     if c.get("record"):
-        tiles.append((f"{c['record'][0]}–{c['record'][1]}", "matches we tracked"))
+        tiles.append((f"{c['record'][0]}–{c['record'][1]}", "W–L we tracked"))
     if c.get("last"):
-        tiles.append((c["last"]["sets"], "latest win · " + (c.get("tournament") or "")))
+        tiles.append((c["last"]["sets"], "latest win · " + (c["last"].get("tournament") or "")))
+    n = max(1, len(tiles)); gap = 20
+    tw = (W - 2 * MX - gap * (n - 1)) / n
     x = MX
-    tw = (W - 2 * MX - 24) / max(1, len(tiles))
-    for a, b in tiles:
-        d.rounded_rectangle([x, y + 60, x + tw, y + 250], radius=32, fill=MID + (235,))
-        d.text((x + 34, y + 160), a, font=mc._fit(d, a, "black", 72, tw - 68), fill=CREAM, anchor="ls")
-        d.text((x + 34, y + 215), b, font=mc._fit(d, b, "semi", 28, tw - 68), fill=SOFT, anchor="ls")
-        x += tw + 24
+    for k, (a, b) in enumerate(tiles):
+        big = k == n - 1
+        d.rounded_rectangle([x, 1295, x + tw, 1465], radius=32, fill=(MID + (255,)))
+        d.text((x + 30, 1390), a, font=mc._fit(d, a, "black", 64, tw - 60), fill=ACC if big else CREAM, anchor="ls")
+        d.text((x + 30, 1437), b, font=mc._fit(d, b, "semi", 24, tw - 60), fill=SOFT, anchor="ls")
+        x += tw + gap
     if c.get("handle"):
-        t = f"Give {c['name'].split()[0]} a follow  →  {c['handle']}"
-        d.text((MX, y + 330), t, font=mc._fit(d, t, "bold", 36, W - 2 * MX), fill=ACC, anchor="ls")
+        t = f"Follow {c['handle']}"
+        fb = mc._fit(d, t, "black", 44, W - 2 * MX - 80)
+        bw = d.textlength(t, font=fb) + 90
+        d.rounded_rectangle([W / 2 - bw / 2, 1485, W / 2 + bw / 2, 1565], radius=50, fill=CREAM)
+        d.text((W / 2, 1525), t, font=fb, fill=BG, anchor="mm")
     _footer(d, c.get("credit"))
-    return img.convert("RGB"), _tag(c.get("handle"), W / 2, 700)
+    return img.convert("RGB"), _tag(c.get("handle"), W / 2, 650)
