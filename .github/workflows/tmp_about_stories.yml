@@ -20,9 +20,9 @@ jobs:
           import time, ig_api
           base = "https://raw.githubusercontent.com/AfonsoPinto/beyond100-engine/about-stories/about_tmp/"
           for acc in ("tennis", "padel"):
-              for i in (1, 2, 3):
+              for i in (1, 2, 3, 4):
                   try:
-                      mid = ig_api.publish_story(acc, image_url=f"{base}about-{acc}-{i}.jpg")
+                      mid = ig_api.publish_story(acc, image_url=f"{base}v2/about-{acc}-{i}.jpg")
                       print(acc, i, "OK", mid, time.strftime("%H:%M:%S"))
                   except Exception as e:
                       print(acc, i, "FALHOU", type(e).__name__, str(e)[:200])
