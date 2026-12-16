@@ -120,8 +120,21 @@ def publish_image(account, image_url, caption, user_tags=None, collaborators=Non
     return _publish(account, cid)
 
 
-def publish_carousel(account, image_urls, caption):
-    kids = [_req("POST", f"{user_id(account)}/media", account, image_url=u, is_carousel_item="true")["id"] for u in image_urls[:10]]
+def publish_carousel(account, image_urls, caption, item_tags=None):
+    """item_tags (16/12/2026): lista com o JSON de user_tags de cada slide (ou None)."""
+    kids = []
+    for i, u in enumerate(image_urls[:10]):
+        t = (item_tags or [None] * 10)[i] if i < len(item_tags or []) else None
+        p = {"image_url": u, "is_carousel_item": "true"}
+        if t:
+            p["user_tags"] = t
+        try:
+            kids.append(_req("POST", f"{user_id(account)}/media", account, **p)["id"])
+        except IGError as e:
+            if not t:
+                raise
+            print(f"Carrossel: marcações recusadas no slide {i + 1} ({e}); sai sem elas.")
+            kids.append(_req("POST", f"{user_id(account)}/media", account, image_url=u, is_carousel_item="true")["id"])
     for k in kids:
         _wait(account, k)
     cid = _req("POST", f"{user_id(account)}/media", account, media_type="CAROUSEL", children=",".join(kids), caption=caption or "")["id"]

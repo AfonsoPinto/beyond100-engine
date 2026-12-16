@@ -166,7 +166,14 @@ def run(out_dir="out", force=False):
              "note": "rankings are the ones each player had in the matches we tracked"}
     cap = make_caption("rising_week", facts)
     queue = [c for c in queue if c["id"] != rid]
-    queue.append({"id": rid, "kind": "rising", "images": names, "caption": cap, "sent": False,
+    try:
+        import captions as _cap
+        _cap.tag_players(os.path.join("posts", names[0]), [x["name"] for x in rs])   # só para registar quem não tem conta
+        os.remove(os.path.join("posts", os.path.splitext(names[0])[0] + ".tag"))
+    except Exception:
+        pass
+    tags = [[x["name"] for x in rs]] + [[x["name"]] for x in rs] + [[]] * (len(names) - 1 - len(rs))   # 16/12: todos marcados
+    queue.append({"id": rid, "kind": "rising", "images": names, "caption": cap, "sent": False, "tags": tags,
                   "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime())})
     with open(weekly.CAROUSELS_FILE, "w", encoding="utf-8") as f:
         json.dump(queue[-20:], f, ensure_ascii=False, indent=2)

@@ -228,7 +228,12 @@ def _pill(d, x, y, text, fill, fg, size=26):
     return x + w + 36
 
 
+SHOWN = []          # 16/12/2026: jogadores com foto no cartão, para os marcar no post
+
+
 def _avatar(name, size):
+    if name not in SHOWN:
+        SHOWN.append(name)
     try:
         import features
         fp, cr = features._hero_photo(name)
@@ -520,6 +525,8 @@ def ch_titles(lg):
 
 def _rounded_photo(name, size, radius=36, centering=(0.5, 0.22)):
     """Foto do jogador num retângulo arredondado (iniciais sobre verde quando não há foto). Devolve (imagem, crédito)."""
+    if name not in SHOWN:
+        SHOWN.append(name)
     try:
         import features
         fp, cr = features._hero_photo(name)
@@ -748,8 +755,14 @@ def post(out_dir="out", force_kind=None):
     pdir = os.path.join(out_dir, "post")
     os.makedirs(pdir, exist_ok=True)
     png = os.path.join(pdir, pid + ".png")
+    SHOWN.clear()
     CARDS[kind](png)
     open(os.path.splitext(png)[0] + ".txt", "w", encoding="utf-8").write(caption(kind))
+    try:
+        import captions as _cap
+        print("2026 in review: marcados", _cap.tag_players(png, SHOWN))
+    except Exception as e:
+        print("2026 in review: marcações falharam:", type(e).__name__, e)
     posts.setdefault(_t.strftime("%Y-%m-%d", _t.gmtime()), []).append({"id": pid, "score": 0, "reasons": ["season"], "file": pid + ".png"})
     json.dump(posts, open(rc.POSTS_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     print(f"2026 in review: {kind} na fila.")
