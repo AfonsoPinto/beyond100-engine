@@ -73,7 +73,8 @@ def _label(m, t, short=False):
 def _sets(m):
     w = m["winner"]
     o = posts.other(w)
-    return [(int(s[w]), int(s[o])) for s in m["score"]]
+    n = lambda v: int(re.match(r"\d+", str(v)).group())        # 16/12/2026: "6(3)" (tie-break) partia as stories
+    return [(n(s[w]), n(s[o])) for s in m["score"]]
 
 
 def _utc(m):
@@ -161,6 +162,33 @@ def make(force=False):
             c.update(opp=_pair(L), opp_rank=_best(L, rk), sets=_sets(m), level=posts.level_tag(t), tournament=posts.short_name(t), date=lab(day))
             img = sd.champion(c)
             _add(q, sid, img, {"tags": _tags([c], [(0.5, 0.36)])}, [c])       # 16/12/2026 (Afonso): só quem ganha
+        # 16/12/2026 (Afonso: destaque "Upsets" também no padel): a maior surpresa do dia, no máx. 1 por dia, como no ténis
+        if not any(e["id"].startswith("upset-") and e.get("created", "")[:10] == day for e in q):
+            ups, _all = [], load_matches()
+            _all = list(_all.values()) if isinstance(_all, dict) else _all
+            for m in done:
+                if m.get("round") == 1:
+                    continue
+                t = tours.get(str(m.get("tid"))) or {}
+                try:
+                    info = posts.interest(m, t, rk, _all, tours)
+                except Exception:
+                    continue
+                if info and info.get("surprise"):
+                    ups.append((info.get("gap") or 0, m, t))
+            ups.sort(key=lambda z: -z[0])
+            for _, m, t in ups[:3]:
+                sid = f"upset-{m.get('id')}"
+                if sid in have:
+                    continue
+                W, L = posts.team(m, m["winner"]), posts.team(m, posts.other(m["winner"]))
+                c = _side(W, rk, t.get("name"))
+                if not c.get("photo"):                    # nada sai sem foto do jogador
+                    continue
+                c.update(opp=_pair(L), opp_rank=_best(L, rk), sets=_sets(m), level=posts.level_tag(t), tournament=posts.short_name(t),
+                         date=lab(day), title="UPSET")
+                _add(q, sid, sd.champion(c), {"tags": _tags([c], [(0.5, 0.36)])}, [c])
+                break
         sid = f"results-{day}"
         if sid not in have and len(done) >= 3:
             done.sort(key=lambda m: (-(m.get("round") == 1), m.get("round") or 99, posts.rank_sum(posts.team(m, m["winner"]), rk)))

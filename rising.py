@@ -115,6 +115,39 @@ def slide_player(x, n):
 SOFT, CREAM = pc.SOFT, pc.CREAM
 
 
+def _rising_story(rid, rs, now):
+    """Story 1080x1920 com a capa do Rising da semana; os três jogadores marcados (só quem subiu)."""
+    import tennis_bento, weekly_bento as wb, stories
+    from PIL import ImageDraw as _D
+    rng = f"{(now.date() - timedelta(days=6)).strftime('%b %d')} – {now.date().strftime('%b %d')}".replace(" 0", " ")
+    cov, cr = tennis_bento.rising_cover(rs, rng, _photo)
+    d = _D.Draw(cov)
+    wb.tile(d, [60, 930, wb.W - 60, 1230], wb.VOLT)
+    d.text((100, 1080), "Rising this week", font=wb.f("black", 56), fill=wb.GREEN, anchor="ls")
+    d.text((100, 1150), "The full stories are in our latest post", font=wb.f("med", 30), fill=wb.GREEN, anchor="ls")
+    wb.footer(cov, cr)
+    st = Image.new("RGB", (1080, 1920), wb.BG)                  # mesmo fundo da capa, sem faixas
+    st.paste(cov.convert("RGB"), (0, 285))
+    stories._logo(st, 170)
+    name = f"story-{rid}.jpg"
+    os.makedirs("posts", exist_ok=True)
+    st.save(os.path.join("posts", name), quality=92)
+    import result_card as rc
+    n = len(rs)
+    cw = (wb.W - 120 - 20 * (n - 1)) / n
+    tags = []
+    for i, x in enumerate(rs):
+        h = (rc.handle_of(x["name"]) or "").lstrip("@")
+        if h:
+            tags.append({"username": h, "x": round((60 + i * (cw + 20) + cw / 2) / 1080, 3), "y": round((285 + 520) / 1920, 3)})
+    q = weekly._load(stories.STORIES_FILE, [])
+    if not any(e["id"] == rid for e in q):
+        q.append({"id": rid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime()), "tags": tags})
+        with open(stories.STORIES_FILE, "w", encoding="utf-8") as f:
+            json.dump(q[-40:], f, ensure_ascii=False, indent=2)
+        print(f"Rising: story {rid} na fila ({len(tags)} marcados).")
+
+
 def run(out_dir="out", force=False):
     if os.environ.get("RISING_ENABLED", "1").strip() in ("0", "no", "off", "false"):
         print("Rising this week: desligado.")
@@ -177,6 +210,10 @@ def run(out_dir="out", force=False):
                   "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime())})
     with open(weekly.CAROUSELS_FILE, "w", encoding="utf-8") as f:
         json.dump(queue[-20:], f, ensure_ascii=False, indent=2)
+    try:                                              # 16/12/2026 (Afonso): também em story, para o destaque "Rising"
+        _rising_story(rid, rs, now)
+    except Exception as e:
+        print("Rising: story falhou (ignorado):", type(e).__name__, e)
     print(f"Rising this week {rid}: 5 slides na fila ({', '.join(x['name'] for x in rs)}).")
     return names
 
