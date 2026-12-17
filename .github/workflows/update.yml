@@ -146,6 +146,7 @@ jobs:
           if [ "$FAST" != "1" ]; then python -m padel.fetch || echo "padel: sincronização falhou (ignorado)"; fi
           if [ "$FAST" != "1" ]; then python -m padel.history || echo "padel: histórico falhou (ignorado)"; fi
           python -m padel.site site || echo "padel: site falhou (ignorado)"
+          python -m padel.news || echo "padel: notícias falharam (ignorado)"
           python -m padel.posts make || echo "padel: posts falharam (ignorado)"
           python -m padel.stories make || echo "padel: stories falharam (ignorado)"
           python players_spotlight.py || echo "spotlight falhou (ignorado)"

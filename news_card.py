@@ -28,6 +28,7 @@ SANS_R = ["C:/Windows/Fonts/arial.ttf", "/System/Library/Fonts/Supplemental/Aria
           "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
           "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
 BRAND = "@beyond100.tennis"
+WORD = "BEYOND100"          # 17/12/2026: o padel usa "BEYOND PADEL"
 
 
 def font(paths, size):
@@ -275,9 +276,9 @@ def _render_a(data, out, w, h, top_safe, bottom_safe, head_size, sum_size, tilt)
     im.paste(Image.new("RGB", (w, h), DEEP), (0, 0), mask.resize((w, h)))
     d = ImageDraw.Draw(im)
     bf = font(SERIF_B, 30)
-    bw = d.textlength("BEYOND100", font=bf) + 10 * 8 + 90
+    bw = d.textlength(WORD, font=bf) + 10 * (len(WORD) - 1) + 90
     d.rounded_rectangle([w / 2 - bw / 2, top_safe, w / 2 + bw / 2, top_safe + 64], radius=32, fill=CREAM)
-    spaced(d, w / 2, top_safe + 32, "BEYOND100", bf, GREEN, 10)
+    spaced(d, w / 2, top_safe + 32, WORD, bf, GREEN, 10)
     _pill(d, 60, top_safe + 100, (data.get("badge") or "NEWS").upper())
     size = head_size
     while True:

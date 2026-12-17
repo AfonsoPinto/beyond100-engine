@@ -327,85 +327,101 @@ def main():
         gap_h = float(os.environ.get("NEWS_SCAN_HOURS") or 24)
     except ValueError:
         max_day, gap_h = 1, 24
+    reserve = log.get("reserve")                    # 17/12/2026 (Afonso): 2.ª notícia boa guardada para o dia seguinte
+    try:
+        use_res = bool(reserve) and (datetime.date.today() - datetime.date.fromisoformat(reserve.get("event_date", ""))).days <= 3
+    except ValueError:
+        use_res = False
+    if reserve and not use_res:
+        log.pop("reserve", None)
+    chosen = None
     if not force:
         if sum(1 for i in log["items"] if i.get("date") == today and i.get("status") == "posted") >= max_day:
             print("Notícias: já houve notícia hoje.")
             return 0
-        if time.time() - log.get("last_scan", 0) < gap_h * 3600:
+        if not use_res and time.time() - log.get("last_scan", 0) < gap_h * 3600:
             print("Notícias: pesquisa feita há pouco, salto.")
             return 0
-    log["last_scan"] = time.time()
-    cand = candidates()
-    arts = gather([c.split(" (")[0] for c in cand])
-    print(f"Notícias: {len(arts)} artigos (Google News / Bing, últimos 3 dias)." + (f" Falhas: {len(_DBG)} ({_DBG[0]})" if _DBG else ""))
-    if not arts:
-        json.dump(log, open(LOG, "w", encoding="utf-8"), ensure_ascii=False, indent=1) if not dry else None
-        return 0
-    arts = arts[:120]
-    res = ask_free(PICK, {"players_we_tracked": cand, "articles": [{"n": i + 1, "title": a["title"], "outlet": a["outlet"], "date": a["date"],
-                                                                     "snippet": a["snippet"]} for i, a in enumerate(arts)]}, feature="news-search")
-    stories = (res or {}).get("stories") or []
-    for st in stories:                                 # as fontes vêm do código (domínio de cada artigo), nunca do texto da IA
-        idx = [i for i in (st.get("articles") or []) if isinstance(i, int) and 1 <= i <= len(arts)]
-        st["_arts"] = [arts[i - 1] for i in idx]
-        st["sources"] = [a["site"] for a in st["_arts"] if a["site"]]
-        st["links"] = [a["link"] for a in st["_arts"]]
-    print(f"Notícias: {len(stories)} candidatas.")
-    recent = {n.lower() for i in log["items"] if i.get("date", "") >= (datetime.date.today() - datetime.timedelta(days=14)).isoformat()
-              for n in i.get("players", [])}
-    chosen = None
-    for st in stories:
-        why = ""
-        cat, head, summ = st.get("category"), (st.get("headline") or "").strip(), (st.get("summary") or "").strip()
-        names = [p.get("name", "") for p in st.get("players", []) if p.get("name")]
-        try:
-            age = (datetime.date.today() - datetime.date.fromisoformat(st.get("event_date", ""))).days
-        except ValueError:
-            age = 99
-        if cat not in CATS or not head or not summ or not names:
-            why = "dados incompletos"
-        elif len(head.split()) > 16 or len(summ.split()) > 45:
-            why = "texto demasiado longo"
-        elif age > 3 or age < 0:
-            why = "fora dos últimos 3 dias"
-        elif not (source_ok(st) or data_ok(st)):
-            why = "fontes insuficientes (precisa de fonte oficial ou 2 meios reconhecidos; lesões/retiros: oficial + 2)"
-        elif any(n.lower() in recent for n in names):
-            why = "jogador já noticiado nos últimos 14 dias"
-        else:
-            ph = find_photo(st.get("players", []))
-            if not ph:
-                why = "sem foto licenciada de nenhum dos jogadores (as notícias têm sempre foto)"
-                try:                                  # autorizado sem foto guardada: pede-a; a notícia volta a ser vista na próxima pesquisa
-                    import authorised as _au
-                    for n in names:
-                        if _au.entry(n, "tennis"):
-                            _au.need_photo(f"news-{re.sub(r'[^a-z0-9]+', '-', n.lower())}", n, "tennis")
-                            why = "à espera da foto do jogador autorizado (pedida)"
-                            break
-                except Exception:
-                    pass
+    if use_res:
+        chosen = log.pop("reserve")
+        print(f"Notícias: publica a notícia guardada de ontem ({chosen.get('headline', '')[:60]}).")
+    else:
+        log["last_scan"] = time.time()
+        cand = candidates()
+        arts = gather([c.split(" (")[0] for c in cand])
+        print(f"Notícias: {len(arts)} artigos (Google News / Bing, últimos 3 dias)." + (f" Falhas: {len(_DBG)} ({_DBG[0]})" if _DBG else ""))
+        if not arts:
+            json.dump(log, open(LOG, "w", encoding="utf-8"), ensure_ascii=False, indent=1) if not dry else None
+            return 0
+        arts = arts[:120]
+        res = ask_free(PICK, {"players_we_tracked": cand, "articles": [{"n": i + 1, "title": a["title"], "outlet": a["outlet"], "date": a["date"],
+                                                                         "snippet": a["snippet"]} for i, a in enumerate(arts)]}, feature="news-search")
+        stories = (res or {}).get("stories") or []
+        for st in stories:                                 # as fontes vêm do código (domínio de cada artigo), nunca do texto da IA
+            idx = [i for i in (st.get("articles") or []) if isinstance(i, int) and 1 <= i <= len(arts)]
+            st["_arts"] = [arts[i - 1] for i in idx]
+            st["sources"] = [a["site"] for a in st["_arts"] if a["site"]]
+            st["links"] = [a["link"] for a in st["_arts"]]
+        print(f"Notícias: {len(stories)} candidatas.")
+        recent = {n.lower() for i in log["items"] if i.get("date", "") >= (datetime.date.today() - datetime.timedelta(days=14)).isoformat()
+                  for n in i.get("players", [])}
+        for st in stories:
+            why = ""
+            cat, head, summ = st.get("category"), (st.get("headline") or "").strip(), (st.get("summary") or "").strip()
+            names = [p.get("name", "") for p in st.get("players", []) if p.get("name")]
+            try:
+                age = (datetime.date.today() - datetime.date.fromisoformat(st.get("event_date", ""))).days
+            except ValueError:
+                age = 99
+            if cat not in CATS or not head or not summ or not names:
+                why = "dados incompletos"
+            elif len(head.split()) > 16 or len(summ.split()) > 45:
+                why = "texto demasiado longo"
+            elif age > 3 or age < 0:
+                why = "fora dos últimos 3 dias"
+            elif not (source_ok(st) or data_ok(st)):
+                why = "fontes insuficientes (precisa de fonte oficial ou 2 meios reconhecidos; lesões/retiros: oficial + 2)"
+            elif any(n.lower() in recent for n in names):
+                why = "jogador já noticiado nos últimos 14 dias"
             else:
-                st["_photo"] = ph
-        if why:
-            print(f"Notícia recusada ({head[:60]}): {why}. Fontes: {sorted({domain(u) for u in st.get('sources', [])})} · {cat} · {names}")
-            log["items"].append({"date": today, "status": "rejected", "reason": why, "headline": head, "category": cat, "players": names, "sources": st.get("links") or st.get("sources", [])})
-            continue
-        vin = {"headline": head, "summary": summ, "players": st.get("players"),
-               "articles": [{"title": a["title"], "outlet": a["outlet"], "date": a["date"], "snippet": a["snippet"]} for a in st["_arts"]]}
-        orank = official_ranks(names)
-        if orank:
-            vin["official_rankings"] = orank
-        _txt = json.dumps(vin["articles"], ensure_ascii=False) + " " + " ".join(orank)
-        _bad = [n for n in re.findall(r"\d+", head + " " + summ) if n not in set(re.findall(r"\d+", _txt)) | {time.strftime("%Y")}]
-        v = {"verdict": "fail", "problems": [f"números que não estão nos artigos: {_bad[:4]}"]} if _bad else (ask_free(CHECK, vin, 800, feature="news-verify") or {})
-        if v.get("verdict") != "pass":
-            why = "verificação falhou: " + "; ".join(v.get("problems") or ["sem resposta"])[:200]
-            print(f"Notícia recusada ({head[:60]}): {why}")
-            log["items"].append({"date": today, "status": "rejected", "reason": why, "headline": head, "category": cat, "players": names, "sources": st.get("links") or st.get("sources", [])})
-            continue
-        chosen = st
-        break
+                ph = find_photo(st.get("players", []))
+                if not ph:
+                    why = "sem foto licenciada de nenhum dos jogadores (as notícias têm sempre foto)"
+                    try:                                  # autorizado sem foto guardada: pede-a; a notícia volta a ser vista na próxima pesquisa
+                        import authorised as _au
+                        for n in names:
+                            if _au.entry(n, "tennis"):
+                                _au.need_photo(f"news-{re.sub(r'[^a-z0-9]+', '-', n.lower())}", n, "tennis")
+                                why = "à espera da foto do jogador autorizado (pedida)"
+                                break
+                    except Exception:
+                        pass
+                else:
+                    st["_photo"] = ph
+            if why:
+                print(f"Notícia recusada ({head[:60]}): {why}. Fontes: {sorted({domain(u) for u in st.get('sources', [])})} · {cat} · {names}")
+                log["items"].append({"date": today, "status": "rejected", "reason": why, "headline": head, "category": cat, "players": names, "sources": st.get("links") or st.get("sources", [])})
+                continue
+            vin = {"headline": head, "summary": summ, "players": st.get("players"),
+                   "articles": [{"title": a["title"], "outlet": a["outlet"], "date": a["date"], "snippet": a["snippet"]} for a in st["_arts"]]}
+            orank = official_ranks(names)
+            if orank:
+                vin["official_rankings"] = orank
+            _txt = json.dumps(vin["articles"], ensure_ascii=False) + " " + " ".join(orank)
+            _bad = [n for n in re.findall(r"\d+", head + " " + summ) if n not in set(re.findall(r"\d+", _txt)) | {time.strftime("%Y")}]
+            v = {"verdict": "fail", "problems": [f"números que não estão nos artigos: {_bad[:4]}"]} if _bad else (ask_free(CHECK, vin, 800, feature="news-verify") or {})
+            if v.get("verdict") != "pass":
+                why = "verificação falhou: " + "; ".join(v.get("problems") or ["sem resposta"])[:200]
+                print(f"Notícia recusada ({head[:60]}): {why}")
+                log["items"].append({"date": today, "status": "rejected", "reason": why, "headline": head, "category": cat, "players": names, "sources": st.get("links") or st.get("sources", [])})
+                continue
+            if chosen is None:
+                chosen = st
+                continue
+            if not {x.lower() for x in names} & {p.get("name", "").lower() for p in chosen.get("players", [])}:
+                log["reserve"] = st                        # passa tudo: sai amanhã (se ainda tiver menos de 3 dias)
+                print(f"Notícias: notícia guardada para amanhã ({head[:60]}).")
+            break
     if not chosen:
         json.dump(log, open(LOG, "w", encoding="utf-8"), ensure_ascii=False, indent=1) if not dry else None
         print("Notícias: nada para publicar hoje.")

@@ -696,7 +696,7 @@ def make_tour_preview(q, tours, rk):
 
 
 # ---------------------------------------------------------------- notícias a partir dos dados (grátis, sem IA, factos da Padel API)
-NO_AI = {"newpairs", "race", "top10"}                              # legendas por modelo de texto (custo zero)
+NO_AI = {"newpairs", "race", "top10", "news"}                              # legendas por modelo de texto (custo zero)
 
 
 def _short_of(matches):
@@ -1107,6 +1107,9 @@ def fallback(e):
     if e["kind"] == "preview":
         return (f"Final day at {f.get('tournament')} 🎾\n{' / '.join(f.get('pair_1', []))} vs {' / '.join(f.get('pair_2', []))}\n"
                 f"Who wins? Tell us below.\n#padel #BeyondPadel")
+    if e["kind"] == "news":                                   # 17/12/2026: texto já verificado; sem IA
+        src = " · ".join(f.get("source_names") or [])
+        return f"{f.get('headline')}\n{f.get('summary')}\n" + (f"Source: {src}\n" if src else "") + "#padel #BeyondPadel #PremierPadel"
     return f"{(f.get('feature') or '').title()} of the week in padel.\nWho should be on this list next week?\n#padel #BeyondPadel"
 
 
