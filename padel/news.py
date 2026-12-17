@@ -118,79 +118,95 @@ def main():
         return 0
     log = ns.load(LOG, {"items": []})
     today = datetime.date.today().isoformat()
+    reserve = log.get("reserve")                    # 17/12/2026 (Afonso): 2.ª notícia boa guardada para o dia seguinte
+    try:
+        use_res = bool(reserve) and (datetime.date.today() - datetime.date.fromisoformat(reserve.get("event_date", ""))).days <= 3
+    except ValueError:
+        use_res = False
+    if reserve and not use_res:
+        log.pop("reserve", None)
+    chosen = None
     if not force:
         if any(i.get("date") == today and i.get("status") == "posted" for i in log["items"]):
             print("Padel notícias: já houve notícia hoje.")
             return 0
-        if time.time() - log.get("last_scan", 0) < float(os.environ.get("NEWS_SCAN_HOURS") or 24) * 3600:
+        if not use_res and time.time() - log.get("last_scan", 0) < float(os.environ.get("NEWS_SCAN_HOURS") or 24) * 3600:
             print("Padel notícias: pesquisa feita há pouco, salto.")
             return 0
-    log["last_scan"] = time.time()
-    matches = list(fetch.load_matches().values())
-    cand = candidates(matches)
-    qs = list(TOPICS) + [f'"{n}" padel' for n in cand[:10]]
-    arts, seen = [], set()
-    for q in qs:
-        for a in ns._rss(q):
-            k = (a["title"].lower(), a["domain"])
-            if a["title"] and k not in seen:
-                seen.add(k)
-                arts.append(a)
-        time.sleep(1)
-    print(f"Padel notícias: {len(arts)} artigos.")
-    save = lambda: (json.dump(log, open(LOG, "w", encoding="utf-8"), ensure_ascii=False, indent=1) if not dry else None)
-    if not arts:
-        save()
-        return 0
-    arts = arts[:120]
-    res = ns.ask_free(PICK, {"players_we_tracked": cand, "articles": [{"n": i + 1, "title": a["title"], "outlet": a["outlet"], "date": a["date"],
-                                                                        "snippet": a["snippet"]} for i, a in enumerate(arts)]}, feature="padel-news")
-    stories = (res or {}).get("stories") or []
-    recent = {plain(n) for i in log["items"] if i.get("date", "") >= (datetime.date.today() - datetime.timedelta(days=14)).isoformat()
-              for n in i.get("players", [])}
-    chosen = None
-    for st in stories:
-        idx = [i for i in (st.get("articles") or []) if isinstance(i, int) and 1 <= i <= len(arts)]
-        st["_arts"] = [arts[i - 1] for i in idx]
-        st["sources"] = [a["site"] for a in st["_arts"] if a["site"]]
-        cat, head, summ = st.get("category"), (st.get("headline") or "").strip(), (st.get("summary") or "").strip()
-        names = [p.get("name", "") for p in st.get("players", []) if p.get("name")]
-        try:
-            age = (datetime.date.today() - datetime.date.fromisoformat(st.get("event_date", ""))).days
-        except ValueError:
-            age = 99
-        why = ""
-        if cat not in CATS or not head or not summ or not names:
-            why = "dados incompletos"
-        elif len(head.split()) > 16 or len(summ.split()) > 45:
-            why = "texto demasiado longo"
-        elif age > 3 or age < 0:
-            why = "fora dos últimos 3 dias"
-        elif not (source_ok(st) or data_ok(st, matches)):
-            why = "fontes insuficientes (fonte oficial, 2 meios reconhecidos, ou os nossos dados + 1 artigo)"
-        elif any(plain(n) in recent for n in names):
-            why = "jogador já noticiado nos últimos 14 dias"
-        else:
-            ph = find_photo(names, matches)
-            if not ph:
-                why = "sem foto de nenhum dos jogadores (as notícias têm sempre foto)"
+    if use_res:
+        chosen = log.pop("reserve")
+        print(f"Padel notícias: publica a notícia guardada de ontem ({chosen.get('headline', '')[:60]}).")
+    else:
+        log["last_scan"] = time.time()
+        matches = list(fetch.load_matches().values())
+        cand = candidates(matches)
+        qs = list(TOPICS) + [f'"{n}" padel' for n in cand[:10]]
+        arts, seen = [], set()
+        for q in qs:
+            for a in ns._rss(q):
+                k = (a["title"].lower(), a["domain"])
+                if a["title"] and k not in seen:
+                    seen.add(k)
+                    arts.append(a)
+            time.sleep(1)
+        print(f"Padel notícias: {len(arts)} artigos.")
+        save = lambda: (json.dump(log, open(LOG, "w", encoding="utf-8"), ensure_ascii=False, indent=1) if not dry else None)
+        if not arts:
+            save()
+            return 0
+        arts = arts[:120]
+        res = ns.ask_free(PICK, {"players_we_tracked": cand, "articles": [{"n": i + 1, "title": a["title"], "outlet": a["outlet"], "date": a["date"],
+                                                                            "snippet": a["snippet"]} for i, a in enumerate(arts)]}, feature="padel-news")
+        stories = (res or {}).get("stories") or []
+        recent = {plain(n) for i in log["items"] if i.get("date", "") >= (datetime.date.today() - datetime.timedelta(days=14)).isoformat()
+                  for n in i.get("players", [])}
+        for st in stories:
+            idx = [i for i in (st.get("articles") or []) if isinstance(i, int) and 1 <= i <= len(arts)]
+            st["_arts"] = [arts[i - 1] for i in idx]
+            st["sources"] = [a["site"] for a in st["_arts"] if a["site"]]
+            cat, head, summ = st.get("category"), (st.get("headline") or "").strip(), (st.get("summary") or "").strip()
+            names = [p.get("name", "") for p in st.get("players", []) if p.get("name")]
+            try:
+                age = (datetime.date.today() - datetime.date.fromisoformat(st.get("event_date", ""))).days
+            except ValueError:
+                age = 99
+            why = ""
+            if cat not in CATS or not head or not summ or not names:
+                why = "dados incompletos"
+            elif len(head.split()) > 16 or len(summ.split()) > 45:
+                why = "texto demasiado longo"
+            elif age > 3 or age < 0:
+                why = "fora dos últimos 3 dias"
+            elif not (source_ok(st) or data_ok(st, matches)):
+                why = "fontes insuficientes (fonte oficial, 2 meios reconhecidos, ou os nossos dados + 1 artigo)"
+            elif any(plain(n) in recent for n in names):
+                why = "jogador já noticiado nos últimos 14 dias"
             else:
-                st["_photo"] = ph
-        if not why:
-            vin = {"headline": head, "summary": summ, "players": st.get("players"),
-                   "articles": [{"title": a["title"], "outlet": a["outlet"], "date": a["date"], "snippet": a["snippet"]} for a in st["_arts"]]}
-            txt = json.dumps(vin["articles"], ensure_ascii=False)
-            bad = [n for n in re.findall(r"\d+", head + " " + summ) if n not in set(re.findall(r"\d+", txt)) | {time.strftime("%Y")}]
-            v = {"verdict": "fail", "problems": [f"números que não estão nos artigos: {bad[:4]}"]} if bad else (ns.ask_free(CHECK, vin, 800, feature="padel-news-verify") or {})
-            if v.get("verdict") != "pass":
-                why = "verificação falhou: " + "; ".join(v.get("problems") or ["sem resposta"])[:200]
-        if why:
-            print(f"Padel notícia recusada ({head[:60]}): {why}")
-            log["items"].append({"date": today, "status": "rejected", "reason": why, "headline": head, "category": cat, "players": names,
-                                 "sources": [a["link"] for a in st["_arts"]]})
-            continue
-        chosen = st
-        break
+                ph = find_photo(names, matches)
+                if not ph:
+                    why = "sem foto de nenhum dos jogadores (as notícias têm sempre foto)"
+                else:
+                    st["_photo"] = ph
+            if not why:
+                vin = {"headline": head, "summary": summ, "players": st.get("players"),
+                       "articles": [{"title": a["title"], "outlet": a["outlet"], "date": a["date"], "snippet": a["snippet"]} for a in st["_arts"]]}
+                txt = json.dumps(vin["articles"], ensure_ascii=False)
+                bad = [n for n in re.findall(r"\d+", head + " " + summ) if n not in set(re.findall(r"\d+", txt)) | {time.strftime("%Y")}]
+                v = {"verdict": "fail", "problems": [f"números que não estão nos artigos: {bad[:4]}"]} if bad else (ns.ask_free(CHECK, vin, 800, feature="padel-news-verify") or {})
+                if v.get("verdict") != "pass":
+                    why = "verificação falhou: " + "; ".join(v.get("problems") or ["sem resposta"])[:200]
+            if why:
+                print(f"Padel notícia recusada ({head[:60]}): {why}")
+                log["items"].append({"date": today, "status": "rejected", "reason": why, "headline": head, "category": cat, "players": names,
+                                     "sources": [a["link"] for a in st["_arts"]]})
+                continue
+            if chosen is None:
+                chosen = st
+                continue
+            if not {x.lower() for x in names} & {p.get("name", "").lower() for p in chosen.get("players", [])}:
+                log["reserve"] = st                        # passa tudo: sai amanhã (se ainda tiver menos de 3 dias)
+                print(f"Padel notícias: notícia guardada para amanhã ({head[:60]}).")
+            break
     if not chosen:
         save()
         print("Padel notícias: nada para publicar hoje.")
