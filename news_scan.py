@@ -433,6 +433,7 @@ def main():
     facts = {"category": chosen["category"], "headline": chosen["headline"], "summary": chosen["summary"],
              "players": [p for p in chosen["players"] if p.get("name")], "source_names": src_names}
     captions.save_caption(png, "news", facts)
+    captions.tag_players(png, names)                  # 16/12/2026 (Afonso): os atletas são sempre marcados
     print("Notícia pronta:", png, "| fontes:", ", ".join(doms))
     if dry:
         return 0
