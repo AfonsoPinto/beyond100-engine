@@ -25,7 +25,7 @@ from PIL import Image, ImageDraw
 from reels.rbcp_video import W, H, NAVY, DEEP, CREAM, VOLT, SOFT, SAFE_L, SAFE_R, CREDIT, f, pill, shade, dur
 
 CLIP_S = float(os.environ.get("HL_CLIP_S") or "9")
-N_MOMENTS = int(os.environ.get("HL_MOMENTS") or "3")
+N_MOMENTS = int(os.environ.get("HL_MOMENTS") or "4")
 FADE = 0.4
 POINTS = (0.2, 0.4, 0.6, 0.8)                                    # só se o vídeo não tiver som
 STEP = 0.25                                                      # segundos por medição de volume
@@ -142,7 +142,7 @@ def _still(png, secs, out):
           "-vf", "fps=30,format=yuv420p", "-shortest", *ENC, out])
 
 
-def _segment(src, start, png, out):
+def _segment(src, start, png, out, d=None):
     """Trecho de CLIP_S segundos a partir de `start`, no formato 9:16 (vídeo horizontal: inteiro ao centro com o próprio
     vídeo desfocado por trás), com o grafismo por cima."""
     try:
@@ -157,16 +157,17 @@ def _segment(src, start, png, out):
                 f"boxblur=10:2,scale={W}:{H},eq=brightness=-0.12[bg];[b]scale={W}:-2,setsar=1[fg];[bg][fg]overlay=0:(H-h)/2,setsar=1[v0];")
     has_audio = bool(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", src],
                                     capture_output=True, text=True).stdout.strip())
-    inputs = ["-ss", f"{start:.2f}", "-t", str(CLIP_S), "-i", src, "-loop", "1", "-t", str(CLIP_S), "-i", png]
-    fo = CLIP_S - FADE
+    d = d or CLIP_S
+    inputs = ["-ss", f"{start:.2f}", "-t", f"{d:.2f}", "-i", src, "-loop", "1", "-t", f"{d:.2f}", "-i", png]
+    fo = d - FADE
     fc = base + f"[v0][1:v]overlay=0:0,fade=t=in:st=0:d={FADE},fade=t=out:st={fo}:d={FADE},format=yuv420p[v]"
     amap = ["-map", "[a]"] if has_audio else []
     if has_audio:
         fc += f";[0:a]afade=t=in:st=0:d={FADE},afade=t=out:st={fo}:d={FADE}[a]"
     if not has_audio:
-        inputs += ["-f", "lavfi", "-t", str(CLIP_S), "-i", "anullsrc=r=48000:cl=stereo"]
+        inputs += ["-f", "lavfi", "-t", f"{d:.2f}", "-i", "anullsrc=r=48000:cl=stereo"]
         amap = ["-map", "2:a"]
-    _run([*inputs, "-filter_complex", fc, "-map", "[v]", *amap, "-t", str(CLIP_S), *ENC, out])
+    _run([*inputs, "-filter_complex", fc, "-map", "[v]", *amap, "-t", f"{d:.2f}", *ENC, out])
 
 
 def build(sources, labels, out, title="PADEL", sub1="Premier Padel", sub2="", tmp="_hl"):
@@ -177,17 +178,24 @@ def build(sources, labels, out, title="PADEL", sub1="Premier Padel", sub2="", tm
         per[k % len(sources)] = per.get(k % len(sources), 0) + 1
     picks = []
     for j, cnt in per.items():
-        sts = moments(sources[j], cnt)
-        print(f"Highlights: vídeo {j + 1}, momentos aos", [round(x, 1) for x in sts], "s")
-        picks += [(sources[j], st, labels[j % len(labels)]) for st in sts]
+        got = []
+        try:                                                     # 21/12/2026: o método do "Top 3 points" (campo à vista, troca de
+            from reels import rbcp_top3                          # bolas, nunca atravessa um corte de plano) → pontos completos
+            got = [(st, en - st) for st, en, _ in rbcp_top3.pick(sources[j], n=cnt, clip=10.0, tail=2.0)]
+        except Exception as ex:
+            print("Highlights: método dos pontos falhou,", type(ex).__name__)
+        if not got:
+            got = [(st, CLIP_S) for st in moments(sources[j], cnt)]
+        print(f"Highlights: vídeo {j + 1}, momentos", [(round(a, 1), round(b, 1)) for a, b in got])
+        picks += [(sources[j], st, dd, labels[j % len(labels)]) for st, dd in sorted(got)]
     intro(title, sub1, sub2).save(f"{tmp}/intro.png")
     end().save(f"{tmp}/end.png")
     parts = [f"{tmp}/p0.mp4"]
     _still(f"{tmp}/intro.png", 2.5, parts[0])
-    for i, (src, st, lab) in enumerate(picks, 1):
+    for i, (src, st, dd, lab) in enumerate(picks, 1):
         label(i, len(picks), lab).save(f"{tmp}/l{i}.png")
         parts.append(f"{tmp}/p{i}.mp4")
-        _segment(src, st, f"{tmp}/l{i}.png", parts[-1])
+        _segment(src, st, f"{tmp}/l{i}.png", parts[-1], dd)
     parts.append(f"{tmp}/p9.mp4")
     _still(f"{tmp}/end.png", 3, parts[-1])
     with open(f"{tmp}/list.txt", "w") as fh:
@@ -225,12 +233,17 @@ def make():
     cut = (now.date() - dt.timedelta(days=6)).isoformat()
     # 21/12/2026 (Afonso: ecrã "B-ROLL" e cortes secos no fim): o "Newscut" horizontal é um pacote de notícias (peça
     # editada + imagens em bruto "B-roll" com cartão). Só o "Social Newscut Clean" (vertical, já montado) entra aqui.
-    vids = [e for e in inbox if e.get("url") and (e.get("downloaded") or "") >= cut and (e.get("title") or "").strip() == "Social Newscut Clean"]
+    # 21/12/2026 (Afonso): fonte = os resumos diários verticais ("Daily Video 9:16" / "<torneio> - Day N - 9x16"), com
+    # muito mais jogo; os pontos são escolhidos pelo método do "Top 3 points".
+    def _daily(t):
+        t = (t or "").lower()
+        return ("daily video" in t and "9:16" in t) or (" day " in f" {t} " and "9x16" in t)
+    vids = [e for e in inbox if e.get("url") and (e.get("downloaded") or "") >= cut and _daily(e.get("title"))]
+    vids.sort(key=lambda e: e.get("title") or "")
     if not vids:
         return
     if not rm.ffmpeg_ok():
         return
-    vids.sort(key=lambda e: e.get("title") != "Social Newscut Clean")
     events = []
     for e in vids:
         ev = re.sub(r"^Premier Padel \d{4}\s*", "", e.get("event") or "").strip()
@@ -239,7 +252,7 @@ def make():
     os.makedirs("_hl", exist_ok=True)
     srcs = []
     try:
-        for i, e in enumerate(vids[:4]):
+        for i, e in enumerate(vids[-3:]):                      # os 3 dias mais recentes (meias e final)
             pth = f"_hl/src{i}.mp4"
             r = requests.get(e["url"], timeout=600)
             if r.status_code != 200:
