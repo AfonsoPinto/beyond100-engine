@@ -6,9 +6,11 @@ alguém ou alguma IA a ver o vídeo. Corre só no GitHub.
 21/12/2026 (Afonso: o de 21/12 quase não mostrava jogadas): em vez de pontos fixos (20/50/80%), o código mede o som do
 vídeo (volume a cada 0,25 s) e escolhe os momentos em que o público explode — isso acontece no fim de um ponto — e
 mostra os segundos ANTES desse pico (a jogada) e o início da reação. Evita o princípio e o fim do vídeo (títulos,
-entrevistas). 4 momentos de 6 s.
+entrevistas).
+21/12/2026 11h23 (Afonso: "cortes secos, demasiado rápidos"): 3 momentos de 9 s, com fade de 0,4 s (imagem e som) na
+entrada e saída de cada um, em vez de 4 cortes secos de 6 s.
 
-Estrutura: abertura "WEEK IN PADEL" (2,5 s) → 4 momentos de 6 s com "BEYOND PADEL · <torneio> · <ronda>", "n/3" e o
+Estrutura: abertura "WEEK IN PADEL" (2,5 s) → 3 momentos de 9 s (com fades) com "BEYOND PADEL · <torneio> · <ronda>", "n/3" e o
 crédito "© Red Bull Media House" → cartão final "Follow".
 
   python -m reels.padel_highlights test <saída.mp4> <vídeo1> [<vídeo2> ...]   (exemplo para o Afonso ver)
@@ -22,11 +24,12 @@ from PIL import Image, ImageDraw
 
 from reels.rbcp_video import W, H, NAVY, DEEP, CREAM, VOLT, SOFT, SAFE_L, SAFE_R, CREDIT, f, pill, shade, dur
 
-CLIP_S = float(os.environ.get("HL_CLIP_S") or "6")
-N_MOMENTS = int(os.environ.get("HL_MOMENTS") or "4")
+CLIP_S = float(os.environ.get("HL_CLIP_S") or "9")
+N_MOMENTS = int(os.environ.get("HL_MOMENTS") or "3")
+FADE = 0.4
 POINTS = (0.2, 0.4, 0.6, 0.8)                                    # só se o vídeo não tiver som
 STEP = 0.25                                                      # segundos por medição de volume
-AFTER = 1.5                                                      # segundos de reação depois do pico
+AFTER = 2.0                                                      # segundos de reação depois do pico
 
 
 def _loudness(src):
@@ -155,8 +158,11 @@ def _segment(src, start, png, out):
     has_audio = bool(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", src],
                                     capture_output=True, text=True).stdout.strip())
     inputs = ["-ss", f"{start:.2f}", "-t", str(CLIP_S), "-i", src, "-loop", "1", "-t", str(CLIP_S), "-i", png]
-    fc = base + "[v0][1:v]overlay=0:0,format=yuv420p[v]"
-    amap = ["-map", "0:a"] if has_audio else []
+    fo = CLIP_S - FADE
+    fc = base + f"[v0][1:v]overlay=0:0,fade=t=in:st=0:d={FADE},fade=t=out:st={fo}:d={FADE},format=yuv420p[v]"
+    amap = ["-map", "[a]"] if has_audio else []
+    if has_audio:
+        fc += f";[0:a]afade=t=in:st=0:d={FADE},afade=t=out:st={fo}:d={FADE}[a]"
     if not has_audio:
         inputs += ["-f", "lavfi", "-t", str(CLIP_S), "-i", "anullsrc=r=48000:cl=stereo"]
         amap = ["-map", "2:a"]
@@ -200,6 +206,10 @@ def make():
     import requests
     from zoneinfo import ZoneInfo
     from reels import make as rm
+    # 21/12/2026 (Afonso): EM PAUSA. Os resumos do RBCP misturam jogadas, entrevistas e festejos; volta quando houver
+    # vídeos de pontos (tarefa do Content Pool). Ligar com HL_ENABLED=1.
+    if os.environ.get("HL_ENABLED", "0").strip() != "1":
+        return
     now = dt.datetime.now(ZoneInfo("Europe/Lisbon"))
     if now.weekday() != 0 and os.environ.get("HL_FORCE") != "1":
         return
@@ -213,7 +223,9 @@ def make():
     except (OSError, ValueError):
         return
     cut = (now.date() - dt.timedelta(days=6)).isoformat()
-    vids = [e for e in inbox if e.get("url") and (e.get("downloaded") or "") >= cut and "newscut" in (e.get("title") or "").lower()]
+    # 21/12/2026 (Afonso: ecrã "B-ROLL" e cortes secos no fim): o "Newscut" horizontal é um pacote de notícias (peça
+    # editada + imagens em bruto "B-roll" com cartão). Só o "Social Newscut Clean" (vertical, já montado) entra aqui.
+    vids = [e for e in inbox if e.get("url") and (e.get("downloaded") or "") >= cut and (e.get("title") or "").strip() == "Social Newscut Clean"]
     if not vids:
         return
     if not rm.ffmpeg_ok():
