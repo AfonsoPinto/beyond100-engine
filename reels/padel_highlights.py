@@ -219,7 +219,9 @@ def make():
     except (OSError, ValueError):
         return
     cut = (now.date() - dt.timedelta(days=6)).isoformat()
-    vids = [e for e in inbox if e.get("url") and (e.get("downloaded") or "") >= cut and "newscut" in (e.get("title") or "").lower()]
+    # 21/12/2026 (Afonso: ecrã "B-ROLL" e cortes secos no fim): o "Newscut" horizontal é um pacote de notícias (peça
+    # editada + imagens em bruto "B-roll" com cartão). Só o "Social Newscut Clean" (vertical, já montado) entra aqui.
+    vids = [e for e in inbox if e.get("url") and (e.get("downloaded") or "") >= cut and (e.get("title") or "").strip() == "Social Newscut Clean"]
     if not vids:
         return
     if not rm.ffmpeg_ok():
