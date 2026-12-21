@@ -122,13 +122,13 @@ def cover(sport, out):
     im.alpha_composite(to_pil(s)); im = im.convert("RGB"); d = ImageDraw.Draw(im)
     d.text((80, 205), P["brand"], font=f("Inter-ExtraBold.otf", 30), fill=VOLT)
     d.text((80, 245), "SEASON'S GREETINGS", font=f("Inter-SemiBold.otf", 26), fill=CREAM)
-    d.text((74, 330), "THANK", font=f("InterDisplay-Black.otf", 172), fill=CREAM)
-    d.text((74, 490), "YOU,", font=f("InterDisplay-Black.otf", 172), fill=CREAM)
+    d.text((74, 330), "MERRY", font=f("InterDisplay-Black.otf", 172), fill=CREAM)
+    d.text((74, 490), "XMAS,", font=f("InterDisplay-Black.otf", 172), fill=CREAM)
     d.text((70, 650), "2026.", font=f("InterDisplay-Black.otf", 172), fill=VOLT)
-    for i, ln in enumerate(["To the players and", "tournaments who", "trusted us this year."]):
+    for i, ln in enumerate(["From the courts", "beyond the top 100", "to your holidays."] if sport == "tennis" else ["From every court", "on the tour", "to your holidays."]):
         d.text((82, 900 + i * 50), ln, font=f("Inter-SemiBold.otf", 38), fill=CREAM)
-    d.rounded_rectangle([80, 1160, 444, 1228], radius=34, fill=VOLT)
-    d.text((262, 1194), "MERRY CHRISTMAS  →", font=f("Inter-ExtraBold.otf", 26), fill=P["bg"], anchor="mm")
+    d.rounded_rectangle([80, 1160, 300, 1228], radius=34, fill=VOLT)
+    d.text((190, 1194), "SWIPE  →", font=f("Inter-ExtraBold.otf", 26), fill=P["bg"], anchor="mm")
     d.text((W - 80, 225), P["follow"], font=f("Inter-SemiBold.otf", 26), fill=CREAM, anchor="rm")
     im.save(out, quality=93)
 
@@ -149,7 +149,7 @@ def player(sport, photo, first, last, handle, credit, n, total, out):
     yx = lights(c, 60, 95, 60, 8, n, .25)
     # etiqueta pendurada do fio de luzes
     _m = ImageDraw.Draw(Image.new("RGB", (8, 8)))
-    tw = int(max(_m.textlength("THANK YOU", font=f("InterDisplay-Black.otf", 44)), _m.textlength(handle, font=f("Inter-Bold.otf", 27))) + 110)
+    tw = int(max(_m.textlength("MERRY XMAS", font=f("InterDisplay-Black.otf", 44)), _m.textlength(handle, font=f("Inter-Bold.otf", 27))) + 110)
     tx, ty, th = 80, 170, 122; hx = tx + 34
     c.set_source_rgba(*rgb(CREAM, .7)); c.set_line_width(2.4); c.move_to(hx, yx(hx) + 8); c.line_to(hx, ty + th / 2 - 10); c.stroke()
     c.save(); c.translate(tx, ty); c.rotate(math.radians(-2.5))
@@ -159,21 +159,20 @@ def player(sport, photo, first, last, handle, credit, n, total, out):
     c.restore()
     im.alpha_composite(to_pil(s))
     t = Image.new("RGBA", (tw + 40, th + 40), (0, 0, 0, 0)); td = ImageDraw.Draw(t)
-    td.text((70, 18), "THANK YOU", font=f("InterDisplay-Black.otf", 44), fill=P["bg"]); td.text((72, 72), handle, font=f("Inter-Bold.otf", 27), fill=P["bg"])
+    td.text((70, 18), "MERRY XMAS", font=f("InterDisplay-Black.otf", 44), fill=P["bg"]); td.text((72, 72), handle, font=f("Inter-Bold.otf", 27), fill=P["bg"])
     t = t.rotate(2.5, resample=Image.BICUBIC, center=(0, th / 2)); im.alpha_composite(t, (tx, ty))
     im = im.convert("RGB"); d = ImageDraw.Draw(im)
-    d.text((W - 80, 210), f"{n:02d} / {total:02d}", font=f("Inter-ExtraBold.otf", 28), fill=CREAM, anchor="rm")
     d.text((80, 905), first.upper(), font=f("InterDisplay-Black.otf", 62), fill=VOLT)
     sz = 156
     while d.textlength(last.upper(), font=f("InterDisplay-Black.otf", sz)) > W - 160: sz -= 4
     d.text((76, 968), last.upper(), font=f("InterDisplay-Black.otf", sz), fill=CREAM)
-    d.text((82, 968 + sz + 24), "Thanks for sharing your season with us.", font=f("Inter-SemiBold.otf", 36), fill=CREAM)
+    d.text((82, 968 + sz + 24), "Wishing you a great 2027 season.", font=f("Inter-SemiBold.otf", 36), fill=CREAM)
     d.text((80, 1272), P["follow"], font=f("Inter-SemiBold.otf", 26), fill=VOLT)
     d.text((W - 80, 1272), credit, font=f("Inter-Medium.otf", 22), fill=CREAM, anchor="ra")
     im.save(out, quality=93)
 
 
-def initials(name): return "".join(p[0] for p in name.split()[:2]).upper()
+def initials(name): p = name.split(); return (p[0][0] + (p[-1][0] if len(p) > 1 else "")).upper()
 
 
 def closing(sport, people, out):
@@ -181,7 +180,7 @@ def closing(sport, people, out):
     P = PAL[sport]; im = bg(sport, 21); s, c = layer()
     snow(c, 110, 5); flake(c, 990, 1120, 30, .2)
     yx = lights(c, 60, 80, 55, 9, 2)
-    n = len(people); per = 3 if n > 4 else n; rows = [people[i:i + per] for i in range(0, n, per)]
+    n = len(people); per = 3 if n > 4 else (2 if n == 4 else n); rows = [people[i:i + per] for i in range(0, n, per)]
     R = 92; slots = []
     for ri, row in enumerate(rows):
         for k, p in enumerate(row):
@@ -201,8 +200,10 @@ def closing(sport, people, out):
         m = Image.new("L", (2 * R, 2 * R), 0); ImageDraw.Draw(m).ellipse([0, 0, 2 * R - 1, 2 * R - 1], fill=255)
         im.paste(a, (int(x - R), int(y - R)), m)
     im = im.convert("RGB"); d = ImageDraw.Draw(im)
-    d.text((80, 250), "FROM ALL OF US", font=f("Inter-ExtraBold.otf", 30), fill=VOLT)
-    d.text((76, 290), "Thank you.", font=f("InterDisplay-Black.otf", 140), fill=CREAM)
+    d.text((80, 250), "FROM BEYOND100" if sport == "tennis" else "FROM BEYOND PADEL", font=f("Inter-ExtraBold.otf", 30), fill=VOLT)
+    hs = 140
+    while d.textlength("Happy holidays.", font=f("InterDisplay-Black.otf", hs)) > W - 160: hs -= 4
+    d.text((76, 290 + (140 - hs) // 2), "Happy holidays.", font=f("InterDisplay-Black.otf", hs), fill=CREAM)
     for x, y, (h, nm, ph) in slots:
         fs = 24
         while d.textlength(h, font=f("Inter-Bold.otf", fs)) > 300 and fs > 16: fs -= 1
