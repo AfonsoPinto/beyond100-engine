@@ -684,7 +684,7 @@ def youngest_card(out):
 
 PLAN = {"2026-12-01": "titles", "2026-12-08": "first", "2026-12-15": "top20", "2026-12-22": "nations", "2026-12-29": "numbers"}
 PLAN["2026-12-18"] = "youngest"     # 15/12/2026: sexta, aprovado pelo Afonso ("Post de sexta no ténis - Sim")
-PLAN["2026-12-21"] = "challenger"   # 10/12/2026: data aprovada pelo Afonso (a temporada Challenger acaba a 20/12)
+PLAN["2026-12-23"] = "challenger"   # 21/12/2026: adiado de 21 para 23/12 às 18h (OK do Afonso), falta aprovar a versão final
 CARDS = {"challenger": challenger_card, "titles": titles_card, "first": first_card, "top20": newtop20_card, "nations": nations_card, "numbers": numbers_card, "youngest": youngest_card}
 
 
