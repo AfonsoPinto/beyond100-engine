@@ -562,6 +562,7 @@ def challenger_card(out, rows=None):
     y0 = 392
     d = ImageDraw.Draw(img)
     d.text((64, y0), "ATP CHALLENGER · MOST SINGLES TITLES", font=mc.F("black", 24), fill=SOFT)
+    ry = 0  # definido também sem ATP (antes dava UnboundLocalError no cálculo do WTA)
     if atp:
         name, ctry, n, _ = atp[0]
         ph, cr = _rounded_photo(name, (420, 400), centering=(0.5, 0.08))
