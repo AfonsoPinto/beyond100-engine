@@ -1,10 +1,14 @@
 """Highlights semanais de padel com os News Cuts do Red Bull Content Pool (15/12/2026: o Afonso confirmou que a licença
 do RBCP cobre a edição; desenho aprovado a 15/12 11:05, o mesmo dos Reels dos torneios).
 
-Regra "AI Prohibition" do RBCP: nada do que é descarregado passa pela IA. Os momentos são escolhidos por regras fixas
-(trechos a 20%, 50% e 80% de cada vídeo), nunca por alguém ou alguma IA a ver o vídeo. Corre só no GitHub.
+Regra "AI Prohibition" do RBCP: nada do que é descarregado passa pela IA. Os momentos são escolhidos por código, nunca por
+alguém ou alguma IA a ver o vídeo. Corre só no GitHub.
+21/12/2026 (Afonso: o de 21/12 quase não mostrava jogadas): em vez de pontos fixos (20/50/80%), o código mede o som do
+vídeo (volume a cada 0,25 s) e escolhe os momentos em que o público explode — isso acontece no fim de um ponto — e
+mostra os segundos ANTES desse pico (a jogada) e o início da reação. Evita o princípio e o fim do vídeo (títulos,
+entrevistas). 4 momentos de 6 s.
 
-Estrutura: abertura "WEEK IN PADEL" (2,5 s) → 3 momentos de 4 s com "BEYOND PADEL · <torneio> · <ronda>", "n/3" e o
+Estrutura: abertura "WEEK IN PADEL" (2,5 s) → 4 momentos de 6 s com "BEYOND PADEL · <torneio> · <ronda>", "n/3" e o
 crédito "© Red Bull Media House" → cartão final "Follow".
 
   python -m reels.padel_highlights test <saída.mp4> <vídeo1> [<vídeo2> ...]   (exemplo para o Afonso ver)
@@ -18,8 +22,61 @@ from PIL import Image, ImageDraw
 
 from reels.rbcp_video import W, H, NAVY, DEEP, CREAM, VOLT, SOFT, SAFE_L, SAFE_R, CREDIT, f, pill, shade, dur
 
-CLIP_S = float(os.environ.get("HL_CLIP_S") or "4")
-POINTS = (0.2, 0.5, 0.8)
+CLIP_S = float(os.environ.get("HL_CLIP_S") or "6")
+N_MOMENTS = int(os.environ.get("HL_MOMENTS") or "4")
+POINTS = (0.2, 0.4, 0.6, 0.8)                                    # só se o vídeo não tiver som
+STEP = 0.25                                                      # segundos por medição de volume
+AFTER = 1.5                                                      # segundos de reação depois do pico
+
+
+def _loudness(src):
+    """Volume (dB RMS) a cada STEP segundos, medido pelo ffmpeg. Lista vazia se não houver som."""
+    sr = 8000
+    af = f"aresample={sr},asetnsamples={int(sr * STEP)},astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-"
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-vn", "-af", af, "-f", "null", "-"], capture_output=True, text=True)
+    out = []
+    for ln in r.stdout.splitlines():
+        if "RMS_level=" in ln:
+            v = ln.split("=", 1)[1].strip()
+            try:
+                out.append(max(-90.0, float(v)))
+            except ValueError:
+                out.append(-90.0)
+    return out
+
+
+def moments(src, n, T=None):
+    """Inícios dos n melhores trechos de CLIP_S s: picos de som (público a reagir ao fim do ponto), com a jogada antes.
+    Picos = subida forte do volume face aos 2 s anteriores; sem sobreposição; fora dos primeiros/últimos 8%."""
+    T = T or dur(src)
+    lv = _loudness(src)
+    if len(lv) < 20:
+        return [max(0.0, min(T - CLIP_S - 0.1, T * p)) for p in POINTS[:n]]
+    k = int(1 / STEP)                                            # janela de 1 s
+    sm = [sum(lv[max(0, i - k // 2): i + k // 2 + 1]) / len(lv[max(0, i - k // 2): i + k // 2 + 1]) for i in range(len(lv))]
+    back = int(2 / STEP)
+    lo, hi = T * 0.08, T * 0.92
+    cand = []
+    for i in range(back, len(sm)):
+        t = i * STEP
+        st = t - (CLIP_S - AFTER)
+        if st < lo or st + CLIP_S > hi:
+            continue
+        rise = sm[i] - min(sm[i - back:i])
+        cand.append((rise * 1.0 + (sm[i] + 90) * 0.15, st))
+    cand.sort(reverse=True)
+    picks = []
+    for sc, st in cand:
+        if all(abs(st - p) >= CLIP_S + 1 for p in picks):
+            picks.append(st)
+        if len(picks) == n:
+            break
+    if len(picks) < n:                                           # vídeo curto: completa com pontos fixos
+        for p in POINTS:
+            st = max(0.0, min(T - CLIP_S - 0.1, T * p))
+            if len(picks) < n and all(abs(st - q) >= CLIP_S for q in picks):
+                picks.append(st)
+    return sorted(picks)
 
 
 def intro(title, sub1, sub2):
@@ -107,13 +164,16 @@ def _segment(src, start, png, out):
 
 
 def build(sources, labels, out, title="PADEL", sub1="Premier Padel", sub2="", tmp="_hl"):
-    """sources: vídeos (News Cuts). Tira 3 momentos ao todo, repartidos pelos vídeos, nos pontos fixos POINTS."""
+    """sources: vídeos (News Cuts). N_MOMENTS momentos ao todo, repartidos pelos vídeos, escolhidos pelo som (moments)."""
     os.makedirs(tmp, exist_ok=True)
+    per = {}
+    for k in range(N_MOMENTS):
+        per[k % len(sources)] = per.get(k % len(sources), 0) + 1
     picks = []
-    for k, p in enumerate(POINTS):
-        src = sources[k % len(sources)]
-        T = dur(src)
-        picks.append((src, max(0.0, min(T - CLIP_S - 0.1, T * p)), labels[k % len(labels)]))
+    for j, cnt in per.items():
+        sts = moments(sources[j], cnt)
+        print(f"Highlights: vídeo {j + 1}, momentos aos", [round(x, 1) for x in sts], "s")
+        picks += [(sources[j], st, labels[j % len(labels)]) for st in sts]
     intro(title, sub1, sub2).save(f"{tmp}/intro.png")
     end().save(f"{tmp}/end.png")
     parts = [f"{tmp}/p0.mp4"]
@@ -181,13 +241,13 @@ def make():
         lab = [f"{ev.upper()}" for ev in events] or ["PREMIER PADEL"]
         os.makedirs(rm.DIR, exist_ok=True)
         dst = os.path.join(rm.DIR, rid + ".mp4")
-        build(srcs, lab, dst, sub1=f"Premier Padel · {span}", sub2=" · ".join(events)[:40] + ": 3 moments" if events else "3 moments")
+        build(srcs, lab, dst, sub1=f"Premier Padel · {span}", sub2=" · ".join(events)[:40] + f": {N_MOMENTS} moments" if events else f"{N_MOMENTS} moments")
     finally:
         for p_ in srcs:
             try: os.remove(p_)
             except OSError: pass
     cap = "\n".join([f"Week in padel 🎾 {' · '.join(events)}" if events else "Week in padel 🎾",
-                     "Three moments from the week on the Premier Padel tour.", "🎥 © Red Bull Media House", "",
+                     f"{N_MOMENTS} moments from the week on the Premier Padel tour.", "🎥 © Red Bull Media House", "",
                      "Follow @beyond100.padel for every draw, not just the finals.", "",
                      "#padel #premierpadel #beyondpadel"])
     st["items"].append(dict(id=rid, kind="highlights", sport="padel", gender="men", file=os.path.basename(dst),
@@ -203,4 +263,4 @@ if __name__ == "__main__":
         make()
     elif len(sys.argv) > 3 and sys.argv[1] == "test":
         build(sys.argv[3:], ["BARCELONA FINALS · FINALS WEEK"], sys.argv[2], sub1="Premier Padel · 9–14 December",
-              sub2="Barcelona Finals: 3 moments")
+              sub2=f"Barcelona Finals: {N_MOMENTS} moments")

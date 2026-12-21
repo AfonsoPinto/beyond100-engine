@@ -44,10 +44,23 @@ def _tags_padel(e):
         hd = {}
     fa = e.get("facts") or {}
     out, falta, vistos = [], [], set()
-    for lado, y in (("winners", 0.45),):                     # 12/12/2026: só os vencedores são marcados (Afonso)
-        ps = [p for p in fa.get(lado) or [] if isinstance(p, dict) and p.get("name")]
-        xs = [0.5] if len(ps) == 1 else [0.3, 0.7]
-        for p, x in zip(ps, xs):
+    # 21/12/2026 (Afonso: o Road to the Top 50 saiu sem ninguém marcado): cartões com listas de jogadores (Road, Power,
+    # Rising: facts.rows; Top 10: facts.new) marcam todos os que têm conta, até 20, espalhados pela imagem.
+    lista = [r for rs in (fa.get("rows") or {}).values() for r in rs] if isinstance(fa.get("rows"), dict) else []
+    lista += [r for r in fa.get("new") or [] if isinstance(r, dict)]
+    lista = [{"name": r["name"]} for r in lista if isinstance(r, dict) and r.get("name")][:20]
+    for lado, y in (("winners", 0.45), ("lista", None)):     # 12/12/2026: nos resultados só os vencedores são marcados (Afonso)
+        ps = lista if lado == "lista" else [p for p in fa.get(lado) or [] if isinstance(p, dict) and p.get("name")]
+        if lado == "lista":
+            nn = len(ps)
+            xs = [round(0.1 + 0.8 * (i // 2) / max(1, (nn - 1) // 2), 3) for i in range(nn)]
+        else:
+            xs = [0.5] if len(ps) == 1 else [0.3, 0.7]
+        for i, (p, x) in enumerate(zip(ps, xs)):
+            if lado == "lista":
+                y = 0.3 + 0.5 * (i % 2) if len(ps) > 1 else 0.45
+            if len(out) >= 20:
+                break
             h = hd.get(p["name"])
             if not h:                                     # quem nos autorizou é sempre marcado (conta da lista dos autorizados)
                 try:
@@ -60,7 +73,7 @@ def _tags_padel(e):
                 if u not in vistos:
                     vistos.add(u)
                     out.append({"username": u, "x": x, "y": y})
-            elif lado == "winners":
+            else:
                 falta.append(p["name"])
     return (json.dumps(out) if out else ""), falta
 
@@ -964,6 +977,9 @@ def make_weekly(q, matches, rk):
     cards.list2_card({"title": title, "subtitle": sub, "cols": cols, "note": note}, os.path.join(POSTS_DIR, fn))
     q["queue"].append({"id": pid, "kind": "weekly", "score": 0, "created": time.time(), "image": fn, "sent": False,
                        "facts": {"feature": kind, "rows": facts}})
+    _t, _f = _tags_padel(q["queue"][-1])                             # 21/12/2026: procurar já os perfis em falta (pesquisa de hora a hora)
+    if _f:
+        _regista_falta(q["queue"][-1], _f)
     return 1
 
 
@@ -1174,9 +1190,10 @@ def send():
         if e["kind"] == "result" and not str(e.get("id")).startswith("c-") and shown & {str(x) for x in e.get("photo_pids") or []}:
             print(f"Padel: {e.get('id')} fica de fora (a mesma pessoa já saiu em foto nas últimas {rep_h:.0f} h).")
             continue
-        _tags, _falta = ("", [])
+        _tags, _falta = _tags_padel(e)                             # 21/12/2026: todos os tipos (antes só os resultados)
+        if _falta and e["kind"] != "result":
+            _regista_falta(e, _falta)                              # listas (Road, Top 10…): sai com quem tem conta; os outros são procurados
         if e["kind"] == "result":
-            _tags, _falta = _tags_padel(e)
             if _falta and os.environ.get("TAGS_OBRIGATORIAS", "1").strip() not in ("0", "no", "off", "false"):
                 _regista_falta(e, _falta)                          # 12/12/2026: sem handle dos vencedores o post espera (não sai sem tag)
                 print(f"Padel {e['id']}: espera, falta o perfil de {', '.join(_falta)} (tags_em_falta.json).")
