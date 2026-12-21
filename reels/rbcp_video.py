@@ -253,6 +253,9 @@ def make():
     done = rbcp.done_load()
     todo = []
     for it in items:
+        _t = (it.get("title") or "").lower()
+        if "daily video" in _t or ("9x16" in _t and " day " in f" {_t} "):   # 21/12/2026: os diários só servem o vídeo semanal (padel_highlights)
+            continue
         pid = re.sub(r"[^A-Za-z0-9-]", "", it.get("productId") or "")
         k = "V:" + pid
         if pid and f"rbcp-{pid}" not in st["done"] and not (done.get(k) or {}).get("ok") and (done.get(k) or {}).get("tries", 0) < 3:
