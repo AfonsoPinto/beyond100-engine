@@ -314,6 +314,19 @@ def make():
                     champ=F["finals"][0]["w"], file=os.path.basename(dst), due=rm.iso(rm.now()), made=rm.iso(rm.now()),
                     caption=caption_top3(F) if top3 else caption(F), posted=None, v=rm.VERSION, rbcp=pid,
                     licence_until=(dt.date.fromisoformat(it.get("downloaded") or dt.date.today().isoformat()) + dt.timedelta(days=7)).isoformat())
+        # 21/12/2026 (Afonso: "temos que tagar os jogadores também, sempre"): os campeões (masculinos e femininos) com conta
+        # conhecida + @redbull e @premierpadel. O motor não sabe quem joga cada ponto (não vê o vídeo): marca os campeões.
+        try:
+            hd = json.load(open(os.path.join("padel", "data", "handles.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            hd = {}
+        tg = []
+        for x in F.get("finals") or []:
+            for nm in (x.get("full") or [""])[0].split(" / "):
+                h = str(hd.get(nm.strip()) or "").lstrip("@").strip()
+                if h and h not in tg and not nm.startswith("_"):
+                    tg.append(h)
+        item["tags"] = (tg + ["redbull", "premierpadel"])[:20]
         if top3:                                                       # quinta 12:30, sai sozinho (19/11/2026: sem aprovação, a pedido do Afonso)
             d0 = dt.date.today()
             thu = d0 + dt.timedelta(days=(3 - d0.weekday()) % 7 or 7) if d0.weekday() != 3 else d0
