@@ -1,0 +1,42 @@
+name: tmp agendar v2 Point of the Finals (OK do Afonso 21/12 21:34)
+on:
+  push:
+    branches: [teste-hl]
+    paths: [".github/workflows/tmp_teste_hl.yml"]
+jobs:
+  t:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: AfonsoPinto/beyond100, ref: main, token: "${{ secrets.DATA_TOKEN }}", fetch-depth: 1 }
+      - uses: actions/checkout@v4
+        with: { path: _engine, ref: main }
+      - run: rm -rf _engine/.git && tar -C _engine -cf - . | tar -xf - && echo "_engine/" >> .git/info/exclude
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Pôr na fila (sai 22/12 às 10h)
+        run: |
+          git fetch -q origin teste-hl-W52 && git show FETCH_HEAD:point-of-the-finals-v3.mp4 > /tmp/p.mp4 && ls -l /tmp/p.mp4
+          python - <<'PY'
+          import json, os, shutil, datetime as dt
+          from reels import make as rm
+          st = rm.load()
+          rid = "rbcp-point-barcelona-finals-2026"
+          assert rid not in st["done"]
+          os.makedirs(rm.DIR, exist_ok=True); shutil.copy("/tmp/p.mp4", os.path.join(rm.DIR, rid + ".mp4"))
+          cap = "\n".join(["Point of the Barcelona Finals 🔥", "One rally, one more time.",
+                           "🎥 © Red Bull Media House · @redbull @premierpadel", "Follow @beyond100.padel for every draw, not just the finals.", "",
+                           "#padel #BeyondPadel #PremierPadel"])
+          st["items"].append(dict(id=rid, kind="rbcp_top3", sport="padel", gender="men", tournament="Barcelona Finals",
+                                  champ="LEBRON / AUGSBURGER", file=rid + ".mp4", due=rm.iso(rm.at_lisbon(dt.date(2026, 12, 22), 10, 0)),
+                                  made=rm.iso(rm.now()), caption=cap, posted=None, v=rm.VERSION, rbcp="CP-V-newscut-barcelona",
+                                  licence_until="2026-12-22"))
+          st["done"].append(rid)
+          json.dump(st, open(rm.STATE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          print("na fila", rid)
+          PY
+          git config user.name AfonsoPinto; git config user.email 26894011+AfonsoPinto@users.noreply.github.com
+          git add -f reels.json reel_files/rbcp-point-barcelona-finals-2026.mp4
+          git commit -qm "Reel Point of the Barcelona Finals na fila (22/12 10h, OK do Afonso)"
+          for i in 1 2 3; do git pull -q --rebase --autostash origin main && git push -q origin HEAD:main && echo PUSH_OK && break; sleep 10; done
