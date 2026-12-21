@@ -523,6 +523,17 @@ def ch_titles(lg):
     return []
 
 
+_CH_ROWS = {}
+
+
+def ch_rows():
+    """Títulos Challenger / WTA 125, lidos uma só vez por execução (cartão e legenda com os mesmos números)."""
+    for lg in ("atp", "wta"):
+        if not _CH_ROWS.get(lg):
+            _CH_ROWS[lg] = ch_titles(lg)
+    return _CH_ROWS
+
+
 def _rounded_photo(name, size, radius=36, centering=(0.5, 0.22)):
     """Foto do jogador num retângulo arredondado (iniciais sobre verde quando não há foto). Devolve (imagem, crédito)."""
     if name not in SHOWN:
@@ -549,7 +560,7 @@ def _rounded_photo(name, size, radius=36, centering=(0.5, 0.22)):
 def challenger_card(out, rows=None):
     """Desenho v2 (10/12/2026, o Afonso pediu melhor): o rei do ATP Challenger em destaque com foto grande e o número de títulos
     gigante, os seguintes em lista, e as rainhas do WTA 125 em três cartões lado a lado. rows: {"atp": [...], "wta": [...]}."""
-    d0 = rows or {lg: ch_titles(lg) for lg in ("atp", "wta")}
+    d0 = rows or ch_rows()
     atp, wta = d0.get("atp") or [], d0.get("wta") or []
     img = _canvas()
     d = ImageDraw.Draw(img)
@@ -588,17 +599,19 @@ def challenger_card(out, rows=None):
         d.text((528, ty), "TITLES" + (f"  ·  {ctry}" if ctry else ""), font=mc.F("black", 40), fill=CREAM, anchor="lt")
         # os seguintes
         ry = ty + 84
-        rest = [r for r in atp[1:] if r[2] == atp[1][2]][:4] if len(atp) > 1 else []
+        rest = [r for r in atp[1:] if r[2] == atp[1][2]][:6] if len(atp) > 1 else []
+        step = 50 if len(rest) <= 4 else 204 // len(rest)       # 5 ou 6 empatados: linhas mais baixas, no mesmo espaço
+        ph_, fs = step - (8 if step == 50 else 5), 24 if step == 50 else 20
         if rest:
             d.text((528, ry - 34), f"THEN, WITH {rest[0][2]} TITLES", font=mc.F("black", 20), fill=ACC, anchor="lt")
         for i, (nm, c, k, _) in enumerate(rest):
-            yy = ry + i * 50
+            yy = ry + i * step
             ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
-            ImageDraw.Draw(ov).rounded_rectangle([528, yy, W - 64, yy + 42], radius=21, fill=(247, 242, 230, 24))
+            ImageDraw.Draw(ov).rounded_rectangle([528, yy, W - 64, yy + ph_], radius=ph_ // 2, fill=(247, 242, 230, 24))
             img.alpha_composite(ov)
             d = ImageDraw.Draw(img)
             t = f"{nm}  {c}" if c else nm
-            d.text((548, yy + 21), t, font=mc._fit(d, t, "bold", 24, W - 64 - 548 - 20, 14), fill=CREAM, anchor="lm")
+            d.text((548, yy + ph_ // 2), t, font=mc._fit(d, t, "bold", fs, W - 64 - 548 - 20, 14), fill=CREAM, anchor="lm")
     # --- WTA 125: três cartões
     y1 = max(y0 + 40 + 400 + 30, ry + 4 * 50 + 14)
     d = ImageDraw.Draw(img)
@@ -688,7 +701,28 @@ PLAN["2026-12-23"] = "challenger"   # 21/12/2026: adiado de 21 para 23/12 às 18
 CARDS = {"challenger": challenger_card, "titles": titles_card, "first": first_card, "top20": newtop20_card, "nations": nations_card, "numbers": numbers_card, "youngest": youngest_card}
 
 
+def _names(ns):
+    return ns[0] if len(ns) == 1 else ", ".join(ns[:-1]) + " and " + ns[-1]
+
+
+def challenger_caption(rows=None):
+    d0 = rows or ch_rows()
+    L = ["2026 in review 👑 The kings and queens of the Challenger season."]
+    for lg, lab in (("atp", "ATP Challenger"), ("wta", "WTA 125")):
+        r = d0.get(lg) or []
+        top = [x[0] for x in r if x[2] == r[0][2]][:3]
+        if top:
+            L.append(f"{lab}: {_names(top)}, {r[0][2]} " + ("singles titles." if len(top) == 1 else "singles titles each."))
+    L.append("Who makes the jump to the main tour in 2027?")
+    L.append("Data: Wikipedia (2026 ATP Challenger Tour / 2026 WTA 125 tournaments)")
+    L.append("#tennis #beyond100 #2026inreview #atpchallenger #wta125")
+    import captions
+    return captions._finish("\n".join(L), "news")
+
+
 def caption(kind):
+    if kind == "challenger":
+        return challenger_caption()
     D = data()
     L = []
     if kind == "titles":
@@ -752,6 +786,9 @@ def post(out_dir="out", force_kind=None):
     pid = f"news-season-{kind}-2026"
     posts = json.load(open(rc.POSTS_FILE, encoding="utf-8")) if os.path.exists(rc.POSTS_FILE) else {}
     if any(e.get("id") == pid for v in posts.values() for e in v):
+        return None
+    if kind == "challenger" and not all(ch_rows().get(lg) for lg in ("atp", "wta")):
+        print("2026 in review: challenger sem dados ATP ou WTA, fica para a próxima execução.")
         return None
     pdir = os.path.join(out_dir, "post")
     os.makedirs(pdir, exist_ok=True)
