@@ -206,6 +206,10 @@ def make():
     import requests
     from zoneinfo import ZoneInfo
     from reels import make as rm
+    # 21/12/2026 (Afonso): EM PAUSA. Os resumos do RBCP misturam jogadas, entrevistas e festejos; volta quando houver
+    # vídeos de pontos (tarefa do Content Pool). Ligar com HL_ENABLED=1.
+    if os.environ.get("HL_ENABLED", "0").strip() != "1":
+        return
     now = dt.datetime.now(ZoneInfo("Europe/Lisbon"))
     if now.weekday() != 0 and os.environ.get("HL_FORCE") != "1":
         return
