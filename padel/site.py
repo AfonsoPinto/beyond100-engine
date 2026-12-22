@@ -618,7 +618,7 @@ def shell(title, body, path, desc=None, tab="", noindex=False, ld=None):
             f'<meta name="theme-color" content="#0c2e4a">{"<meta name=robots content=noindex,follow>" if noindex else ""}{beacon}{ldh}'
             f'<link rel="icon" href="/padel/favicon.svg" type="image/svg+xml">{__import__("pwa").head("padel")}<link rel="stylesheet" href="/padel/style.css?v={CSS_VER}"></head><body><div class="wrap">'
             # menu de cima igual ao do ténis (5/11/2026): marca, LIVE quando há jogos em court, links, Instagram e pesquisa
-            f'<nav><a class="brand" href="/padel/index.html">BEYOND PADEL</a><div>{live_pill}{topnav}<a href="{IG}">Instagram</a>{site_more.SEARCH_BTN}</div></nav>{sport_switch.switch("padel")}'
+            f'<nav><a class="brand" href="/padel/index.html">BEYOND PADEL</a><div>{live_pill}{topnav}<a href="{IG}">Instagram</a>{site_more.SEARCH_BTN}</div></nav>{sport_switch.switch("padel")}{__import__("seasonal").banner("padel")}'
             f'{site_more.SEARCH_HTML}{body}{LIVE_JS}'
             + site_nav.footer("BEYOND PADEL", "Every player, every draw: Premier Padel and the CUPRA FIP Tour results, draws and rankings.",
                               [("Follow on Instagram", IG, True), ("Beyond100 Tennis", "/index.html", False)],
