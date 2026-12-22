@@ -1,97 +1,100 @@
-"""Especial de Ano Novo 2027 — "Wishlist 2027". Fogo de artifício e confettis a cairo, fotos reais licenciadas/autorizadas."""
-import math, random, sys
-sys.path.insert(0, "/tmp/xmas"); sys.path.insert(0, __import__("os").path.dirname(__file__))
+"""Ano Novo 2027 v3 — "The 2027 Wishlist", editorial: capa com as fotos reais DENTRO dos números 2027, slides com
+a subida até ao objetivo (barra de progresso), fecho em mosaico. Sem fogo de artifício."""
+import sys
+sys.path.insert(0, "/tmp/xmas")
 import make2 as M
 import cairocffi as cairo
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps, ImageFilter
 
-W, H, f, rgb, VOLT, CREAM, GOLD = M.W, M.H, M.f, M.rgb, M.VOLT, M.CREAM, M.GOLD
+W, H, f, rgb, VOLT, CREAM = M.W, M.H, M.f, M.rgb, M.VOLT, M.CREAM
 PAL = M.PAL
+GOLD = (233, 205, 140)
 
 
-def firework(c, x, y, R, col, rays=22, seed=0):
-    r = random.Random(seed)
-    g = cairo.RadialGradient(x, y, 0, x, y, R * 1.3); g.add_color_stop_rgba(0, *rgb(col, .35)); g.add_color_stop_rgba(1, *rgb(col, 0))
-    c.set_source(g); c.arc(x, y, R * 1.3, 0, 2 * math.pi); c.fill()
-    c.set_line_cap(cairo.LINE_CAP_ROUND)
-    for k in range(rays):
-        a = 2 * math.pi * k / rays + r.uniform(-.05, .05); r0, r1 = R * r.uniform(.18, .3), R * r.uniform(.78, 1.0)
-        c.set_source_rgba(*rgb(col, .9)); c.set_line_width(r.uniform(2.5, 4.5))
-        c.move_to(x + r0 * math.cos(a), y + r0 * math.sin(a)); c.line_to(x + r1 * math.cos(a), y + r1 * math.sin(a)); c.stroke()
-        c.set_source_rgba(*rgb(CREAM, .95)); c.arc(x + (r1 + 8) * math.cos(a), y + (r1 + 8) * math.sin(a), 3.2, 0, 2 * math.pi); c.fill()
+def collage(photos, w, h, cols):
+    rows = (len(photos) + cols - 1) // cols; cw, ch = w // cols + 1, h // rows + 1
+    im = Image.new("RGB", (w, h))
+    for i, p in enumerate(photos):
+        t = ImageOps.fit(Image.open(p).convert("RGB"), (cw, ch), centering=(.5, .35))
+        im.paste(t, ((i % cols) * (w // cols), (i // cols) * (h // rows)))
+    return im
 
 
-def confetti(c, n, seed, y0=0, y1=H, a=.85):
-    r = random.Random(seed)
-    for _ in range(n):
-        x, y = r.uniform(0, W), r.uniform(y0, y1); col = r.choice([VOLT, GOLD, CREAM]); w, h = r.uniform(8, 16), r.uniform(4, 7)
-        c.save(); c.translate(x, y); c.rotate(r.uniform(0, math.pi)); c.set_source_rgba(*rgb(col, a * r.uniform(.6, 1)))
-        c.rectangle(-w / 2, -h / 2, w, h); c.fill(); c.restore()
-
-
-def cover(sport, out):
-    P = PAL[sport]; im = M.bg(sport, 31); s, c = M.layer()
-    firework(c, 820, 330, 170, VOLT, 24, 1); firework(c, 600, 170, 95, GOLD, 18, 2); firework(c, 960, 640, 80, CREAM, 16, 3)
-    confetti(c, 90, 7)
-    im.alpha_composite(M.to_pil(s)); im = im.convert("RGB"); d = ImageDraw.Draw(im)
-    d.text((80, 110), P["brand"], font=f("Inter-ExtraBold.otf", 30), fill=VOLT)
-    d.text((80, 150), "HAPPY NEW YEAR", font=f("Inter-SemiBold.otf", 26), fill=CREAM)
-    d.text((70, 560), "2027", font=f("InterDisplay-Black.otf", 290), fill=VOLT)
-    d.text((80, 860), "WISHLIST", font=f("InterDisplay-Black.otf", 120), fill=CREAM)
-    sub = ["The names we think break", "into the top 100 this year."] if sport == "tennis" else ["The names we think climb", "into the top 20 this year."]
-    for i, ln in enumerate(sub): d.text((84, 1010 + i * 50), ln, font=f("Inter-SemiBold.otf", 38), fill=CREAM)
-    d.rounded_rectangle([80, 1180, 300, 1248], radius=34, fill=VOLT)
-    d.text((190, 1214), "SWIPE  →", font=f("Inter-ExtraBold.otf", 26), fill=P["bg"], anchor="mm")
-    d.text((W - 80, 1214), P["follow"], font=f("Inter-SemiBold.otf", 26), fill=CREAM, anchor="rm")
+def cover(sport, photos, n_names, out):
+    P = PAL[sport]; im = Image.new("RGB", (W, H), P["bg"]); d = ImageDraw.Draw(im)
+    m = Image.new("L", (W, H), 0); md = ImageDraw.Draw(m); bs = 700
+    while md.textlength("20", font=f("InterDisplay-Black.otf", bs)) > W - 110: bs -= 10
+    while True:
+        big = f("InterDisplay-Black.otf", bs); m = Image.new("L", (W, H), 0); md = ImageDraw.Draw(m)
+        md.text((W // 2, 180), "20", font=big, fill=255, anchor="mt"); b1 = m.getbbox()
+        md.text((W // 2, b1[3] + 20), "27", font=big, fill=255, anchor="mt")
+        if m.getbbox()[3] <= 1085 or bs < 300: break
+        bs -= 10
+    col = collage(photos, W, H, 3)
+    col = Image.blend(col, Image.new("RGB", (W, H), P["bg"]), .12)
+    im.paste(col, (0, 0), m)
+    edge = m.filter(ImageFilter.FIND_EDGES).point(lambda v: 255 if v > 40 else 0)
+    im.paste(Image.new("RGB", (W, H), VOLT), (0, 0), edge)
+    d = ImageDraw.Draw(im)
+    d.text((80, 96), P["brand"], font=f("Inter-ExtraBold.otf", 30), fill=VOLT)
+    d.text((W - 80, 96), "HAPPY NEW YEAR", font=f("Inter-ExtraBold.otf", 30), fill=CREAM, anchor="ra")
+    d.line([80, 150, W - 80, 150], fill=(*CREAM,), width=2)
+    d.text((80, 1120), "THE 2027 WISHLIST", font=f("InterDisplay-Black.otf", 76), fill=CREAM)
+    sub = f"{n_names} names we think break into the top 100." if sport == "tennis" else f"{n_names} names we think climb into the top 20."
+    d.text((82, 1222), sub, font=f("Inter-SemiBold.otf", 32), fill=VOLT)
+    d.text((W - 80, 1280), "SWIPE →", font=f("Inter-ExtraBold.otf", 24), fill=CREAM, anchor="rm")
     im.save(out, quality=93)
 
 
-def player(sport, photo, first, last, handle, credit, rank, goal, meta, out):
+def player(sport, photo, first, last, handle, credit, rank, target, meta, out):
+    """target: número do objetivo (100 ténis, 20 padel)."""
     P = PAL[sport]; im = M.fit_photo(photo); s, c = M.layer()
-    g = cairo.LinearGradient(0, H * .45, 0, H); g.add_color_stop_rgba(0, *rgb(P["bg"], 0)); g.add_color_stop_rgba(.5, *rgb(P["bg"], .82)); g.add_color_stop_rgba(1, *rgb(P["bg"], .98))
+    g = cairo.LinearGradient(0, H * .40, 0, H); g.add_color_stop_rgba(0, *rgb(P["bg"], 0)); g.add_color_stop_rgba(.5, *rgb(P["bg"], .86)); g.add_color_stop_rgba(1, *rgb(P["bg"], .99))
     c.set_source(g); c.paint()
-    g2 = cairo.LinearGradient(0, 0, 0, 300); g2.add_color_stop_rgba(0, *rgb(P["bg"], .7)); g2.add_color_stop_rgba(1, *rgb(P["bg"], 0)); c.set_source(g2); c.rectangle(0, 0, W, 300); c.fill()
-    confetti(c, 26, hash(last) % 97, 0, 320, .9)
-    im.alpha_composite(M.to_pil(s)); im = im.convert("RGB"); d = ImageDraw.Draw(im)
-    # bilhete "2027" (rank de hoje → objetivo)
-    x0, y0 = 80, 110; d.rounded_rectangle([x0, y0, x0 + 560, y0 + 112], radius=18, fill=VOLT)
-    d.line([x0 + 150, y0 + 14, x0 + 150, y0 + 98], fill=P["bg"], width=3)
-    d.text((x0 + 75, y0 + 30), "2027", font=f("InterDisplay-Black.otf", 40), fill=P["bg"], anchor="mt")
-    d.text((x0 + 75, y0 + 74), "WISHLIST", font=f("Inter-ExtraBold.otf", 17), fill=P["bg"], anchor="mt")
-    d.text((x0 + 172, y0 + 18), "NOW", font=f("Inter-ExtraBold.otf", 18), fill=P["bg"])
-    d.text((x0 + 172, y0 + 42), f"#{rank}", font=f("InterDisplay-Black.otf", 48), fill=P["bg"])
-    d.text((x0 + 330, y0 + 18), "TARGET", font=f("Inter-ExtraBold.otf", 18), fill=P["bg"])
-    d.text((x0 + 330, y0 + 42), goal, font=f("InterDisplay-Black.otf", 48), fill=P["bg"])
-    d.text((80, 900), first.upper(), font=f("InterDisplay-Black.otf", 62), fill=VOLT)
-    sz = 156
+    g2 = cairo.LinearGradient(0, 0, 0, 240); g2.add_color_stop_rgba(0, *rgb(P["bg"], .75)); g2.add_color_stop_rgba(1, *rgb(P["bg"], 0)); c.set_source(g2); c.rectangle(0, 0, W, 240); c.fill()
+    im.alpha_composite(M.to_pil(s)); d = ImageDraw.Draw(im)
+    d.text((80, 96), "THE 2027 WISHLIST", font=f("Inter-ExtraBold.otf", 28), fill=VOLT)
+    d.text((W - 80, 96), PAL[sport]["brand"], font=f("Inter-ExtraBold.otf", 28), fill=CREAM, anchor="ra")
+    d.text((80, 760), first.upper(), font=f("InterDisplay-Black.otf", 58), fill=VOLT)
+    sz = 150
     while d.textlength(last.upper(), font=f("InterDisplay-Black.otf", sz)) > W - 160: sz -= 4
-    d.text((76, 963), last.upper(), font=f("InterDisplay-Black.otf", sz), fill=CREAM)
-    d.text((82, 963 + sz + 24), meta, font=f("Inter-SemiBold.otf", 34), fill=CREAM)
+    d.text((76, 818), last.upper(), font=f("InterDisplay-Black.otf", sz), fill=CREAM)
+    d.text((82, 818 + sz + 16), meta, font=f("Inter-SemiBold.otf", 32), fill=CREAM)
+    # a subida: hoje → objetivo
+    y = 1070; x0, x1 = 80, W - 80
+    d.text((x0, y), "NOW", font=f("Inter-ExtraBold.otf", 20), fill=CREAM)
+    d.text((x1, y), "2027 TARGET", font=f("Inter-ExtraBold.otf", 20), fill=VOLT, anchor="ra")
+    d.text((x0, y + 26), f"#{rank}", font=f("InterDisplay-Black.otf", 64), fill=CREAM)
+    d.text((x1, y + 26), f"TOP {target}", font=f("InterDisplay-Black.otf", 64), fill=VOLT, anchor="ra")
+    by = y + 118; d.rounded_rectangle([x0, by, x1, by + 12], radius=6, fill=(*[int(v * .45) for v in CREAM],))
+    frac = max(.08, min(.92, target / rank)); xm = x0 + (x1 - x0) * frac
+    d.rounded_rectangle([x0, by, xm, by + 12], radius=6, fill=VOLT); d.ellipse([xm - 14, by - 8, xm + 14, by + 20], fill=VOLT)
+    d.text((xm, by + 30), f"{rank - target} spots to go", font=f("Inter-SemiBold.otf", 22), fill=CREAM, anchor="ma")
     d.text((80, 1272), handle, font=f("Inter-SemiBold.otf", 26), fill=VOLT)
     d.text((W - 80, 1272), credit, font=f("Inter-Medium.otf", 22), fill=CREAM, anchor="ra")
-    im.save(out, quality=93)
+    im.convert("RGB").save(out, quality=93)
 
 
-def closing(sport, out):
-    P = PAL[sport]; im = M.bg(sport, 41); s, c = M.layer()
-    firework(c, 260, 300, 120, GOLD, 20, 5); firework(c, 820, 240, 150, VOLT, 24, 6); confetti(c, 80, 9)
-    im.alpha_composite(M.to_pil(s)); im = im.convert("RGB"); d = ImageDraw.Draw(im)
-    d.text((80, 620), "WHO'S ON", font=f("Inter-ExtraBold.otf", 34), fill=VOLT)
-    d.text((76, 665), "your list?", font=f("InterDisplay-Black.otf", 150), fill=CREAM)
-    d.text((82, 870), "Tell us in the comments 👇".replace(" 👇", "."), font=f("Inter-SemiBold.otf", 40), fill=CREAM)
-    d.text((80, 1150), "Happy New Year.", font=f("InterDisplay-Black.otf", 72), fill=VOLT)
-    d.text((80, 1250), P["follow"], font=f("Inter-SemiBold.otf", 28), fill=CREAM)
+def closing(sport, photos, out):
+    P = PAL[sport]; col = collage(photos, W, H, 3)
+    im = Image.blend(col, Image.new("RGB", (W, H), P["bg"]), .72); d = ImageDraw.Draw(im)
+    d.rounded_rectangle([80, 430, W - 80, 920], radius=30, fill=P["bg"])
+    d.text((130, 480), "WHO'S ON", font=f("Inter-ExtraBold.otf", 34), fill=VOLT)
+    d.text((126, 522), "your list?", font=f("InterDisplay-Black.otf", 150), fill=CREAM)
+    d.text((132, 720), "Tell us in the comments.", font=f("Inter-SemiBold.otf", 40), fill=CREAM)
+    d.text((132, 800), "Happy New Year from " + ("Beyond100." if sport == "tennis" else "Beyond Padel."), font=f("Inter-SemiBold.otf", 32), fill=VOLT)
+    d.text((80, 1272), P["follow"], font=f("Inter-SemiBold.otf", 26), fill=CREAM)
     im.save(out, quality=93)
 
 
 if __name__ == "__main__":
     X = "/tmp/ny/"
-    cover("tennis", X + "t1.jpg")
-    player("tennis", X + "moise-kouame.jpg", "Moïse", "Kouamé", "@moisekouame09", "Photo: Hameltion / CC BY-SA 4.0", 135, "TOP 100", "17 years old · France", X + "t2.jpg")
-    player("tennis", X + "laura-samson.jpg", "Laura", "Samson", "@samsonlauraa", "Photo: Hameltion / CC BY-SA 4.0", 115, "TOP 100", "18 years old · Czechia", X + "t3.jpg")
-    closing("tennis", X + "t4.jpg")
-    cover("padel", X + "p1.jpg"); closing("padel", X + "p4.jpg")
-    ims = [Image.open(X + k + ".jpg") for k in ("t1", "t2", "t3", "t4", "p1", "p4")]
-    sh = Image.new("RGB", (4 * 420 + 10, 2 * 535 + 10), (240, 240, 240))
-    for i, x in enumerate(ims): sh.paste(x.resize((405, 506)), (10 + (i % 4) * 420, 10 + (i // 4) * 535))
-    sh.save("/home/claude/ano-novo-maqueta.jpg", quality=90); print("ok")
+    ph = [X + s + ".jpg" for s in ("moise-kouame", "laura-samson", "federico-cina", "teodora-kostovic", "rei-sakamoto", "alexandra-shubladze", "nishesh-basavareddy", "moise-kouame", "laura-samson")]
+    cover("tennis", ph, 7, X + "v3t1.jpg")
+    player("tennis", X + "moise-kouame.jpg", "Moïse", "Kouamé", "@moisekouame09", "Photo: Hameltion / CC BY-SA 4.0", 135, 100, "17 years old · France", X + "v3t2.jpg")
+    player("tennis", X + "laura-samson.jpg", "Laura", "Samson", "@samsonlauraa", "Photo: Hameltion / CC BY-SA 4.0", 115, 100, "18 years old · Czechia", X + "v3t3.jpg")
+    closing("tennis", ph, X + "v3t4.jpg")
+    ims = [Image.open(X + k + ".jpg") for k in ("v3t1", "v3t2", "v3t3", "v3t4")]
+    sh = Image.new("RGB", (4 * 420 + 10, 535 + 10), (240, 240, 240))
+    for i, x in enumerate(ims): sh.paste(x.resize((405, 506)), (10 + i * 420, 10))
+    sh.save("/home/claude/ano-novo-maqueta-v3.jpg", quality=90); print("ok")
