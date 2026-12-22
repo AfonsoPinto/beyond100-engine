@@ -30,11 +30,11 @@ def events(y):
     wim = _nth_weekday(y, 6, 0, -1)                                   # Wimbledon: última segunda de junho (24–30)
     uso = _nth_weekday(y, 8, 0, -1)                                    # USO: última segunda de agosto
     ev = []
-    for sid, name, start in (("ao", "Australian Open", ao), ("rg", "Roland Garros", rg), ("wim", "Wimbledon", wim), ("uso", "US Open", uso)):
-        q = start - dt.timedelta(7)
-        ev.append((f"slam-{sid}-{y}", q, start + dt.timedelta(13), ("tennis",), f"{name.upper()} WEEK",
-                   f"Qualifying and main draw: follow the players beyond the top 100 at {name}.",
-                   name.upper(), "Slam week. Follow the players beyond the top 100.", "slam"))
+    for sid, name, start in (("ao", "the Australian Open", ao), ("rg", "Roland Garros", rg), ("wim", "Wimbledon", wim), ("uso", "the US Open", uso)):
+        q = start - dt.timedelta(7); nm = name.replace("the ", "")
+        ev.append((f"slam-{sid}-{y}", q, start + dt.timedelta(13), ("tennis",), f"{nm.upper()} IS ON",
+                   f"From qualifying to the final: the players beyond the top 100 at {name}.",
+                   nm.upper(), "Slam week. Follow the players beyond the top 100.", "slam"))
     ev += [
         (f"season-{y}", D(y, 1, 2), D(y, 1, 9), ("tennis",), f"THE {y} SEASON IS ON", "Challenger, ITF and WTA 125: every result, every day.",
          f"{y}", "The new season starts now.", "season"),
@@ -46,7 +46,7 @@ def events(y):
          "FINALS", "The best pairs of the year, one last time.", "finals"),
         (f"women-{y}", D(y, 3, 8), D(y, 3, 8), ("tennis", "padel"), "INTERNATIONAL WOMEN'S DAY", "Celebrating the women of the tour.",
          "WOMEN'S DAY", "Celebrating the women of the tour.", "women"),
-        (f"valentine-{y}", D(y, 2, 14), D(y, 2, 14), ("tennis", "padel"), "HAPPY VALENTINE'S DAY", "To the best partnerships on court.",
+        (f"valentine-{y}", D(y, 2, 14), D(y, 2, 14), ("tennis", "padel"), "HAPPY VALENTINE'S DAY", "Love all: the only score where nobody loses.",
          "VALENTINE'S", "To the best partnerships on court.", "valentine"),
         (f"easter-{y}", easter(y), easter(y) + dt.timedelta(1), ("tennis", "padel"), "HAPPY EASTER", "Enjoy the break, the clay season is close.",
          "HAPPY EASTER", "Enjoy the break. The clay season is close.", "easter"),

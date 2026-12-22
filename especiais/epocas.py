@@ -109,7 +109,7 @@ def slam(sport, e, ps):
         c.move_to(vx - w2, y); c.line_to(vx + w2, y); c.stroke()
     im.alpha_composite(M.to_pil(s)); d = ImageDraw.Draw(im)
     brand(d, P, WHITE)
-    d.rounded_rectangle([80, 330, 360, 392], radius=31, fill=acc); d.text((220, 361), "SLAM WEEK", font=M.f("Inter-ExtraBold.otf", 28), fill=INK, anchor="mm")
+    d.rounded_rectangle([80, 330, 360, 392], radius=31, fill=acc); d.text((220, 361), "GRAND SLAM", font=M.f("Inter-ExtraBold.otf", 28), fill=INK, anchor="mm")
     y = 930
     f1 = fit_font(d, l1, fnt, 230 if fnt == "Anton.ttf" else 190, W - 150)
     d.text((74, y), l1, font=f1, fill=WHITE, anchor="ls")
