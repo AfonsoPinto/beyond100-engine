@@ -30,6 +30,8 @@ LOOK = {
     "valentine": ("#3c0012", "#ffaab9", "#ff3c5a", "anton", "14 FEBRUARY"),
     "easter": ("#2e4a18", "#fffae6", "#ffe496", "round", "EASTER"),
     "halloween": ("#0a0402", "#ff9628", "#ff8014", "creep", "31 OCTOBER"),
+    "xmas": ("#0a2a1c", "#f3e6c8", "#ff4b4b", "serif", "SEASON'S GREETINGS"),
+    "ny": ("#0b1430", "#ffe9a8", "#f4c95d", "anton", "HAPPY NEW YEAR"),
 }
 TITLE = {"valentine": "LOVE ALL.", "halloween": "HAPPY HALLOWEEN", "women": "Women's Day", "easter": "Happy Easter", "finals": "FINALS WEEK"}
 
@@ -48,7 +50,19 @@ CSS = """
 .sx:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--d) 30%,color-mix(in srgb,var(--d) 60%,transparent) 55%,transparent 85%)}
 .sx:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.18;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
-.sx-tx{padding:26px 28px 22px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.sx-fx{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.sx-fx i{position:absolute;top:-14px;border-radius:50%;background:#fff;opacity:.8;animation:sxf linear infinite}
+.sx-fx.c i{border-radius:2px;width:7px!important;height:12px!important}
+@keyframes sxf{to{transform:translateY(560px) translateX(30px) rotate(300deg)}}
+@media(prefers-reduced-motion:reduce){.sx-fx i{animation:none;display:none}}
+.sx-orn{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px}
+.sx-orn a{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:#fff;width:96px}
+.sx-orn a:before{content:"";width:2px;height:18px;background:color-mix(in srgb,var(--a) 70%,#fff);display:block}
+.sx-orn img{width:84px;height:84px;border-radius:50%;object-fit:cover;border:4px solid var(--a);box-shadow:0 0 0 3px rgba(255,255,255,.18),0 10px 24px rgba(0,0,0,.45);margin-top:-2px}
+.sx-orn a:nth-child(even) img{border-color:#f3d27a}
+.sx-orn b{font:700 12px/1.15 Inter,system-ui,sans-serif;text-align:center}.sx-orn small{font:600 11px/1.2 Inter,system-ui,sans-serif;color:var(--a);text-align:center}
+.sx.big{min-height:440px}.sx.big .sx-t{font-size:clamp(56px,8.4vw,120px)}
+.sx-tx{position:relative;z-index:1;padding:26px 28px 22px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .sx-k{align-self:flex-start;background:var(--a);color:var(--d);font:800 12px/1 Inter,system-ui,sans-serif;letter-spacing:.08em;padding:7px 12px;border-radius:99px}
 .sx-t{font-size:clamp(44px,6.4vw,84px);line-height:.92;margin:4px 0 0;text-wrap:balance;letter-spacing:.005em}
 .sx-t em{font-style:normal;color:var(--a)}
@@ -91,6 +105,8 @@ def _theme(e):
 
 
 def _wrap(e, kicker, title, sub, big, people, cta, photo, theme):
+    if theme in ("xmas", "ny"):
+        return _festive(e, kicker, title, sub, big, people, cta, photo, theme)
     d, l, a, fnt, _k = LOOK.get(theme, LOOK["season"])
     ph = f'<div class="sx-ph"><img src="{esc(photo)}" alt="" loading="eager" decoding="async"></div>' if photo else ""
     bg = f"<div class=\"sx-big\"><b>{esc(big[0])}</b><span>{esc(big[1])}</span></div>" if big else ""
@@ -100,6 +116,46 @@ def _wrap(e, kicker, title, sub, big, people, cta, photo, theme):
     return (f'<style>{CSS}</style><section class="sx" style="--d:{d};--l:{l};--a:{a}" aria-label="{esc(e[4].title())}">{ph}'
             f'<div class="sx-tx"><span class="sx-k">{esc(kicker)}</span><h2 class="sx-t f-{fnt}">{title}</h2><p class="sx-s">{esc(sub)}</p>'
             f'{bg}<div class="sx-ps">{ps}</div><div class="sx-cta">{ct}</div></div></section>')
+
+
+def _festive(e, kicker, title, sub, big, people, cta, photo, theme):
+    """Natal e Ano Novo: cartão maior, com neve (ou confetes) a cair e os jogadores pendurados como bolas de Natal."""
+    d, l, a, fnt, _k = LOOK[theme]
+    cols = ["#ffffff"] if theme == "xmas" else ["#f4c95d", "#ff5c8a", "#5ce1e6", "#ffffff"]
+    fx = "".join(f'<i style="left:{(k * 41) % 100}%;width:{4 + k % 4}px;height:{4 + k % 4}px;background:{cols[k % len(cols)]};'
+                 f'animation-duration:{6 + (k * 7) % 9}s;animation-delay:-{(k * 1.7) % 9:.1f}s"></i>' for k in range(34))
+    ph = f'<div class="sx-ph"><img src="{esc(photo)}" alt="" loading="eager" decoding="async"></div>' if photo else ""
+    bg = f"<div class=\"sx-big\"><b>{esc(big[0])}</b><span>{esc(big[1])}</span></div>" if big else ""
+    orn = "".join(f'<a href="{esc(p["href"])}"><img src="{esc(p["img"])}" alt="" loading="lazy"><b>{esc(p["name"])}</b><small>{esc(p["stat"])}</small></a>'
+                  for p in [q for q in people if q.get("img")][:5])
+    ct = "".join(f'<a href="{esc(h)}"{" rel=noopener" if h.startswith("http") else ""}>{esc(t)}</a>' for t, h in cta)
+    return (f'<style>{CSS}</style><section class="sx big" style="--d:{d};--l:{l};--a:{a}" aria-label="{esc(e[4].title())}">{ph}'
+            f'<div class="sx-fx{" c" if theme == "ny" else ""}">{fx}</div>'
+            f'<div class="sx-tx"><span class="sx-k">{esc(kicker)}</span><h2 class="sx-t f-{fnt}">{title}</h2><p class="sx-s">{esc(sub)}</p>'
+            f'{bg}<div class="sx-orn">{orn}</div><div class="sx-cta">{ct}</div></div></section>')
+
+
+def _festive_event(today):
+    import seasonal
+    kind, year = seasonal.season(today)
+    if not kind:
+        return None
+    if kind == "xmas":
+        return (f"xmas-{year}", today, today, ("tennis", "padel"), "MERRY CHRISTMAS", "", "", "", "xmas"), year
+    return (f"ny-{year}", today, today, ("tennis", "padel"), "HAPPY NEW YEAR", "", "", "", "ny"), year
+
+
+def _year_finals(year):
+    """Campeões do ano no arquivo (archive.json): [(nome, torneio, data)] mais recentes primeiro."""
+    import json
+    try:
+        A = json.load(open("archive.json", encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    out = [((m.get("p%d" % m["winner"]) or {}).get("name"), m.get("tournament"), m.get("date")) for m in A
+           if str(m.get("date", "")).startswith(str(year)) and (m.get("round") or "").lower() == "final" and m.get("winner") in (1, 2)
+           and "Doubles" not in (m.get("tournament") or "")]
+    return sorted([o for o in out if o[0] and "/" not in o[0]], key=lambda o: o[2] or "", reverse=True)
 
 
 # ───────────────────────────── ténis ─────────────────────────────
@@ -120,9 +176,12 @@ def _sets(r):
 
 def tennis(results, today=None, ig="https://www.instagram.com/beyond100.tennis/"):
     today = _today(today); e = SC.current(today, "tennis")
-    if not e:
-        return ""
     import webapp
+    if not e:
+        fe = _festive_event(today)
+        if not fe:
+            return ""
+        return _tennis_festive(fe[0], fe[1], results, today, ig, webapp)
     theme = _theme(e); S = _singles(results)
     pic = lambda n: f"/img/big/{webapp.slugify(n)}.jpg" if webapp.slugify(n) in webapp.AVATARS else ""
     small = lambda n: f"/img/{webapp.slugify(n)}.jpg" if webapp.slugify(n) in webapp.AVATARS else ""
@@ -232,12 +291,58 @@ def tennis(results, today=None, ig="https://www.instagram.com/beyond100.tennis/"
     return _wrap(e, kicker, title, sub, big, people, [("Follow on Instagram →", ig), ("Latest results", "/results.html")], photo, theme)
 
 
+def _tennis_festive(e, year, results, today, ig, webapp):
+    import webapp as W, zlib
+    small = lambda n: f"/img/{W.slugify(n)}.jpg" if W.slugify(n) in W.AVATARS else ""
+    pic = lambda n: f"/img/big/{W.slugify(n)}.jpg" if W.slugify(n) in W.AVATARS else ""
+    seen, people = set(), []
+    if e[8] == "xmas":
+        fin = _year_finals(year)
+        for n, t, _d in fin:
+            if n in seen or not small(n):
+                continue
+            seen.add(n); people.append({"name": n, "stat": "Champion · " + W.base_tournament(t or "").split("(")[0].split(",")[0].strip(), "href": f"/p/{W.slugify(n)}.html", "img": small(n)})
+        title = "Merry <em>Christmas</em>"
+        sub = "From everyone at Beyond100. Thank you for following the players beyond the top 100 this season. Rest up: the 2027 season is close."
+        big = (f"{len(fin)}", f"titles we covered in {year}") if fin else None
+        cta = [("Follow on Instagram →", ig), ("This week", "/week/")]
+    else:
+        try:
+            import json
+            wl = json.load(open(os.path.join(HERE, "especiais", f"ny-{year}.json"), encoding="utf-8"))
+            names = [x.get("name") for x in (wl.get("tennis") or [])] if isinstance(wl, dict) else []
+        except (OSError, ValueError):
+            names = []
+        if not names:                                                 # sem a Wishlist: quem chega em melhor forma
+            from collections import Counter
+            C = Counter()
+            for r in _singles(results):
+                if _beyond(r, "p%d" % r["winner"]):
+                    C[r["p%d" % r["winner"]]["name"]] += 1
+            names = [n for n, _ in C.most_common(40)]
+        for n in names:
+            if n and n not in seen and small(n):
+                seen.add(n); people.append({"name": n, "stat": f"Wishlist {year}", "href": f"/p/{W.slugify(n)}.html", "img": small(n)})
+        title = f"HAPPY <em>{year}</em>"
+        sub = f"The {year} Wishlist: the names beyond the top 100 we think break through this year."
+        big = None
+        cta = [("Follow on Instagram →", ig), ("Latest results", "/results.html")]
+    if not people:
+        return ""
+    cands = [pic(p["name"]) for p in people[:5] if pic(p["name"])]
+    photo = cands[zlib.crc32(e[0].encode()) % len(cands)] if cands else ""
+    return _wrap(e, LOOK[e[8]][4], title, sub, big, people, cta, photo, e[8]) if photo else ""
+
+
 # ───────────────────────────── padel ─────────────────────────────
 def padel(ranks, has_photo, ppath, today=None, ig="https://www.instagram.com/beyond100.padel/"):
     """ranks: {"men": {"rows": [...]}, "women": {...}} como em padel/site.py."""
     today = _today(today); e = SC.current(today, "padel")
     if not e:
-        return ""
+        fe = _festive_event(today)
+        if not fe:
+            return ""
+        e = fe[0]
     theme = _theme(e)
     cat = "women" if theme == "women" else None
     rows = []
@@ -253,9 +358,12 @@ def padel(ranks, has_photo, ppath, today=None, ig="https://www.instagram.com/bey
     photo = next((f"/padel/img/{r.get('id')}.jpg" for r in rows if has_photo(r.get("id"))), "")
     if not photo:
         return ""
-    title = {"season": f"THE {today.year} SEASON <em>IS ON</em>", "finals": "FINALS <em>WEEK</em>", "valentine": "LOVE <em>ALL.</em>",
+    yr = today.year + 1 if today.month == 12 and theme == "ny" else today.year
+    title = {"xmas": "Merry <em>Christmas</em>", "ny": f"HAPPY <em>{yr}</em>", "season": f"THE {today.year} SEASON <em>IS ON</em>", "finals": "FINALS <em>WEEK</em>", "valentine": "LOVE <em>ALL.</em>",
              "women": "Women's <em>Day</em>", "easter": "Happy <em>Easter</em>", "halloween": "HAPPY <em>HALLOWEEN</em>"}.get(theme, esc(e[4]))
-    sub = {"valentine": "Padel scores like tennis: love means zero. Here's to the best partnerships on court.",
+    sub = {"xmas": "From everyone at Beyond Padel. Thank you for following Premier Padel and the FIP Tour with us. See you in 2027.",
+           "ny": f"A new season of Premier Padel and the FIP Tour starts soon. These are the names to follow in {yr}.",
+           "valentine": "Padel scores like tennis: love means zero. Here's to the best partnerships on court.",
            "women": "Celebrating the women of the tour. The current top of the ranking:",
            "finals": "The best pairs of the year, one last time. Who gets there:"}.get(theme, e[5])
     kicker = LOOK.get(theme, LOOK["season"])[4] if theme != "season" else f"DAY {(today - e[1]).days + 1}"
