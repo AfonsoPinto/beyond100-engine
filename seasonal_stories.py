@@ -204,7 +204,19 @@ def event_people(e, sport):
         ps = [p for p in ps if p["name"] in women]
     au = [p for p in ps if "r" not in p]; rest = [p for p in ps if "r" in p]
     random.Random(e[0]).shuffle(au); random.Random(e[0] + "r").shuffle(rest)
-    return (au[:2] + rest)[:4] if rest else au[:4]
+    def _portrait(p):                                                # foto principal (a toda a página): de preferência ao alto,
+        try:                                                         # onde o jogador ocupa mais espaço
+            with Image.open(p["photo"]) as im:
+                return im.height / im.width
+        except Exception:
+            return 0
+    out = (au[:2] + rest)[:4] if rest else au[:4]
+    pool = au + rest; tall = [p for p in pool if _portrait(p) >= 1.1]   # a foto principal roda entre as fotos ao alto,
+    if tall:                                                             # para cada época ter um jogador diferente
+        import zlib
+        h = tall[zlib.crc32(e[0].encode()) % len(tall)]
+        out = [h] + [p for p in out if p is not h][:3]
+    return out
 
 
 def run_events(now=None):
