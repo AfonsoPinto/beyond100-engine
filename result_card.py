@@ -1684,7 +1684,12 @@ def _home_v2(results, singles, tx, tr, hl):
             + site_ui.quick([("/results.html", "Results", "Every score, newest first"), ("/order-of-play.html", "Today", "Order of play, live"),
                              ("/players.html", "Players", "Form and streaks"), ("/week/", "This week", "Champions, upsets and climbers")])
             + f'{extras.newsletter_block(tx)}')
-    return f"<style>{pu.CSS}</style>" + __import__("pwa").your_players("tennis") + home_ui.page(lead, side, rest)
+    try:                                                              # 22/12/2026: cartão de época no topo da home
+        import seasonal_card
+        sx = seasonal_card.tennis(results)
+    except Exception as e_:
+        print(f"Cartão de época: {type(e_).__name__}: {e_}"); sx = ""
+    return f"<style>{pu.CSS}</style>" + __import__("pwa").your_players("tennis") + sx + home_ui.page(lead, side, rest)
 
 
 def _core_pages(results, singles, tx, tr, lang, linkable):
@@ -1799,6 +1804,10 @@ def build_site(out_dir="site", player=None):
         q = player.lower()
         results = [r for r in results if q in r["p1"]["name"].lower() or q in r["p2"]["name"].lower()]
     os.makedirs(out_dir, exist_ok=True)
+    try:
+        __import__("seasonal_card").copy_fonts(out_dir)
+    except Exception:
+        pass
     _names = [p_["name"] for r in results for p_ in (r["p1"], r["p2"])]
     _names += [v.get("name") for v in _load_json(RANKS_FILE, {}).values()]
     _er = _load_json("espn_rank.json", {})                   # 19/11/2026: o top 150 oficial (página de rankings) também usa as fotos que já temos (ex.: Sinner)

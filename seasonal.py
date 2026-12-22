@@ -27,10 +27,36 @@ background:linear-gradient(100deg,var(--season-a,#0e3a2d),var(--season-b,#08221a
 .season-padel{--season-a:#0e3456;--season-b:#06182c}.season-padel a{color:#06182c}"""
 
 
+THEME = {   # época → (fundo, destaque, texto do botão)
+    "ao": ("linear-gradient(90deg,#06164a,#0a3a8c)", "#00c8ff", "#04122e"),
+    "rg": ("linear-gradient(90deg,#3c1408,#8a3a14)", "#ff965a", "#2a0e04"),
+    "wim": ("linear-gradient(90deg,#0a2812,#1d4d26)", "#c9a7ff", "#160a2a"),
+    "uso": ("linear-gradient(90deg,#061032,#14307a)", "#ffdc3c", "#0a1030"),
+    "season": (None, None, None),
+    "wrap": ("linear-gradient(90deg,#ff4678,#5a3cff,#14c8a0)", "#ffffff", "#2a1a5a"),
+    "finals": ("linear-gradient(90deg,#0e0a04,#3a2c10)", "#ecc46e", "#1a1204"),
+    "women": ("linear-gradient(90deg,#28063c,#4a1470)", "#cda5ff", "#22063a"),
+    "valentine": ("linear-gradient(90deg,#3c0012,#7a0a2a)", "#ff3c5a", "#ffffff"),
+    "easter": ("linear-gradient(90deg,#2e4a18,#5a7a2a)", "#ffe496", "#2a3a10"),
+    "halloween": ("linear-gradient(90deg,#0a0402,#4a2006)", "#ff8014", "#140600"),
+}
+
+
 def banner(sport="tennis", today=None):
     kind, year = season(today)
     if not kind:
-        return ""
+        import seasonal_calendar as SC                                # 22/12/2026: outras épocas (Slams, início/fim de época, datas festivas)
+        e = SC.current(today or dt.datetime.now(ZoneInfo("Europe/Lisbon")).date(), sport)
+        if not e:
+            return ""
+        dots = "".join(f'<i style="left:{(k * 37) % 100}%;animation-delay:-{(k * 1.3) % 7:.1f}s"></i>' for k in range(10))
+        cls = "season ny" + (" season-padel" if sport == "padel" else "")
+        theme = e[8] if e[8] != "slam" else e[0].split("-")[1]          # cores de cada época, iguais às das stories
+        bg, acc, ink = THEME.get(theme, (None, None, None))
+        st = f' style="background:{bg};--acc:{acc}"' if bg else ""
+        bst = f' style="color:{acc}"' if acc else ""
+        ast = f' style="background:{acc};color:{ink}"' if acc else ""
+        return f'<style>{CSS}</style><div class="{cls}" role="note"{st}>{dots}<span><b{bst}>{e[4]}</b> &nbsp;{e[5]}</span><a href="{IG[sport]}" rel="noopener"{ast}>Follow on Instagram →</a></div>'
     dots = "".join(f'<i style="left:{(k * 37) % 100}%;animation-delay:-{(k * 1.3) % 7:.1f}s"></i>' for k in range(14))
     who = "Beyond100" if sport == "tennis" else "Beyond Padel"
     if kind == "xmas":
