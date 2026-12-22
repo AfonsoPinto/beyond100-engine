@@ -8,7 +8,7 @@ import subprocess
 from PIL import Image, ImageDraw
 
 from reels import tournament_video as tv
-from reels.rbcp_video import W, H, NAVY, DEEP, CREAM, VOLT, SOFT, SAFE_L, SAFE_R, f, fit, dur
+from reels.rbcp_video import W, H, CREAM, VOLT, SAFE_L, SAFE_R, f, fit, dur
 
 BRAND = {"tennis": ("BEYOND100", "The stories beyond the top 100", "@beyond100.tennis"),
          "padel": ("BEYOND PADEL", "Padel beyond the big names", "@beyond100.padel")}
@@ -19,7 +19,7 @@ def name_layer(name, sub):
     d = ImageDraw.Draw(im)
     for y in range(1120, 1720):                                      # sombra que nasce e morre suave (sem corte visível)
         k = 1 - abs(y - 1410) / 300
-        d.line([(0, y), (W, y)], fill=NAVY + (int(165 * max(0, k) ** 1.3),))
+        d.line([(0, y), (W, y)], fill=tv.DEEP + (int(175 * max(0, k) ** 1.3),))
     d.rectangle([SAFE_L, 1330, SAFE_L + 10, 1482], fill=VOLT)
     d.text((SAFE_L + 34, 1322), name, font=fit(d, name, "InterDisplay-Black.otf", 74, SAFE_R - SAFE_L - 40), fill=CREAM, anchor="lt")
     d.text((SAFE_L + 34, 1424), sub, font=fit(d, sub, "Inter-SemiBold.otf", 38, SAFE_R - SAFE_L - 40), fill=CREAM, anchor="lt")
@@ -35,11 +35,12 @@ def beat(path, secs, bpm=104):
 def render(src, dst, sport, name, handle, tag, sub, end=2.0, own_sound=False):
     """own_sound: troca o som do vídeo pela nossa batida (o original traz música com direitos)."""
     brand, line, acc = BRAND[sport]
+    tv.theme(sport)
     tv.LAYER.clear()
     tv.LAYER.update(brand=brand, tagline=line, account=acc, tournament=name.upper(), round=tag, credit_line=f"Video: {handle}")
     os.makedirs("_reel", exist_ok=True)
     tv.brand_layer().save("_reel/pc_brand.png"); name_layer(name, sub).save("_reel/pc_name.png")
-    bg = Image.new("RGBA", (W, H), DEEP + (255,)); bg.alpha_composite(tv.end_layer()); bg.convert("RGB").save("_reel/pc_end.png")
+    bg = Image.new("RGBA", (W, H), tv.DEEP + (255,)); bg.alpha_composite(tv.end_layer()); bg.convert("RGB").save("_reel/pc_end.png")
     T = dur(src)
     snd = []
     if own_sound:
