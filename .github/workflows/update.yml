@@ -237,6 +237,7 @@ jobs:
         run: |
           # 18/11/2026 (Afonso): PoC 3D aprovado, publicação automática ligada (à experiência). Pausa: variável REELS_AUTO=0
           if [ "${REELS_AUTO:-0}" = "1" ]; then python -m reels.make publish || echo "reels: envio falhou (ignorado)"; else echo "reels: publicação em pausa"; fi
+          python especiais_fila.py || echo "especiais: falhou (ignorado)"   # Natal/Ano Novo aprovados, com data
           python publisher.py send
           python -m padel.posts send || echo "padel: envio falhou (ignorado)"
           python -m padel.stories send || echo "padel: stories falharam (ignorado)"
@@ -247,7 +248,7 @@ jobs:
           ENGAGE_AUTO_REPLY="${{ vars.ENGAGE_AUTO_REPLY || '1' }}" python ig_engage.py send || echo "comentários: envio falhou (ignorado)"
       - name: Save sent flags
         run: |
-          bash _engine/save_state.sh "Update posts" posts.json carousels.json stories.json spend.json llm_usage.json ig_status.json ig_comments.json ig_engage.json padel/data/posts.json padel/data/stories.json reels.json tags_em_falta_tenis.json
+          bash _engine/save_state.sh "Update posts" posts.json carousels.json stories.json spend.json llm_usage.json ig_status.json ig_comments.json ig_engage.json padel/data/posts.json padel/data/stories.json reels.json tags_em_falta_tenis.json especiais_fila.json
       - name: Credit check (estimated Anthropic balance)
         env:
           ANTHROPIC_CREDIT_USD: ${{ vars.ANTHROPIC_CREDIT_USD }}

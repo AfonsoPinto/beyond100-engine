@@ -515,7 +515,9 @@ def send():
     last = max([t for e, t in sent if not is_prev(e)], default=None)
     # 11/11/2026 (Afonso: o carrossel e o Power Ranking saíram ao mesmo tempo): os carrosséis contam como post do dia,
     # respeitam o intervalo e as horas de publicação, e quando sai um nada mais sai nesta execução.
-    if env("DAILY_CAROUSEL", "1") == "1" and now_l.hour >= int(env("DAILY_CAROUSEL_HOUR", "20")):
+    # 22/12/2026 (Afonso): no máximo 1 publicação por dia no feed do ténis (Reels à parte; +1 só para um resultado 12+).
+    day_top = min(int(env("DAY_MAX_POSTS", "3")), int(env("TENNIS_DAY_MAX", "1")))
+    if env("DAILY_CAROUSEL", "1") == "1" and day_top > 1 and now_l.hour >= int(env("DAILY_CAROUSEL_HOUR", "20")):
         try:
             _daily_carousel(posts, now_l, float(env("SEND_NOW_SCORE", "12")))
         except Exception as ex:                 # nunca parar a publicação por causa do carrossel
@@ -533,7 +535,7 @@ def send():
     _day_now = sum(1 for e, t in sent if t.date() == now_l.date()) + sum(1 for t in _ct if t.date() == now_l.date())
     _open = sum(1 for h in _slots if now_l.hour >= h)
     if any(not c.get("sent") for c in _cq):
-        if in_window and gap_ok and _day_now < min(_open, int(env("DAY_MAX_POSTS", "3"))):
+        if in_window and gap_ok and _day_now < min(_open, day_top):
             if _send_carousels():
                 print("Carrossel publicado: o resto da fila espera pela próxima hora de publicação.")
                 return
@@ -656,7 +658,7 @@ def send():
     # especiais e carrosséis), e que sejam os melhores do dia. Em vez de publicar à medida que os jogos acabam, há 3 horas de
     # publicação (POST_SLOTS, Lisboa: 10h, 13h, 18h desde 10/12/2026; antes 13h, 18h, 21h); em cada uma sai o post com mais interesse na fila das últimas 24 h.
     # Um post excecional (SEND_NOW_SCORE, 12+: título, surpresa gigante) não espera pela hora, mas conta para os 3.
-    day_max = int(env("DAY_MAX_POSTS", "3"))
+    day_max = day_top
     slots = sorted(int(x) for x in env("POST_SLOTS", "10,13,18").split(",") if x.strip().isdigit())
     now_score = float(env("SEND_NOW_SCORE", "12"))
     prev_score = float(env("PREVIEW_SCORE", "9"))
@@ -791,11 +793,13 @@ def send():
     # finais, antevisões e listas continuam com as regras de sempre
     plain = lambda e: is_res(e) and "final" not in (e.get("reasons") or []) and float(e.get("score") or 0) < now_score
     plain_today = sum(1 for x in sent_today if plain(x))
-    if plain_today >= int(env("RESULT_PLAIN_MAX", "1")):
+    # 22/12/2026 (Afonso): com 1 post por dia, um resultado solto só sai na última hora (18h), se não houver nada melhor
+    _early = now_l.hour < slots[-1] if slots else False
+    if _early or plain_today >= int(env("RESULT_PLAIN_MAX", "1")):
         _n = len(pending)
         pending = [x for x in pending if not plain(x[1])]
         if len(pending) < _n:
-            print(f"Já saiu {plain_today} resultado solto hoje: {_n - len(pending)} na fila só saem se forem finais ou 12+.")
+            print(f"{_n - len(pending)} resultados soltos esperam ({'só às ' + str(slots[-1]) + 'h' if _early else 'já saiu ' + str(plain_today) + ' hoje'}).")
         if not pending:
             return
     order = sorted(pending, key=lambda x: (-value(x[1]), prio(x)[0], x[1].get("created") or 0))

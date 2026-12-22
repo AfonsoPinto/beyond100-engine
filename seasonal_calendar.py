@@ -38,7 +38,7 @@ def events(y):
     ev += [
         (f"season-{y}", D(y, 1, 2), D(y, 1, 9), ("tennis",), f"THE {y} SEASON IS ON", "Challenger, ITF and WTA 125: every result, every day.",
          f"{y}", "The new season starts now.", "season"),
-        (f"season-padel-{y}", D(y, 2, 1), D(y, 2, 8), ("padel",), f"THE {y} SEASON IS ON", "Premier Padel and the FIP Tour are back.",
+        (f"season-padel-{y}", D(y, 2, 15), D(y, 2, 22), ("padel",), f"THE {y} SEASON IS ON", "Premier Padel and the FIP Tour are back.",
          f"{y}", "The new season starts now.", "season"),
         (f"wrap-{y}", D(y, 11, 24), D(y, 11, 30), ("tennis",), f"{y}, WRAPPED", "The season beyond the top 100, in review.",
          "WRAPPED", f"The {y} season in review.", "wrap"),

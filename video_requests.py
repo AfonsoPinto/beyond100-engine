@@ -14,7 +14,7 @@ import ig_api
 
 OUT = "autorizadas/torneios_contactar.json"
 DONE = "autorizadas/torneios_contactados.json"
-CATS = re.compile(r"challenger 1(25|75)|wta 125", re.I)
+CATS = re.compile(r"challenger (75|1\d\d)|wta 125", re.I)
 
 
 def _n(s):
@@ -83,8 +83,8 @@ def has_videos(handle):
 
 def main():
     today = dt.date.today()
-    start, end = today + dt.timedelta(days=7 - today.weekday()), today + dt.timedelta(days=13 - today.weekday())
-    cal = _load("categorias_torneios.json", [])
+    start, end = today + dt.timedelta(days=7 - today.weekday()), today + dt.timedelta(days=34 - today.weekday())   # 22/12/2026: 4 semanas de avanço
+    cal = _load("categorias_torneios.json", []) + _load("calendario_challenger.json", [])
     handles = _load("handles_torneios.json", {})
     try:
         add = harvest(cal, handles)
@@ -122,13 +122,13 @@ def main():
         seen.add(h.lower())
         out.append({"tournament": t["city"].title(), "label": t["label"], "start": t["start"], "handle": h, "videos": nv,
                     "added": today.isoformat()})
-        if len(out) >= 3:
+        if len(out) >= 5:
             break
     os.makedirs("autorizadas", exist_ok=True)
     cur = [x for x in _load(OUT, []) if x.get("handle", "").lower() not in done]
     cur += [x for x in out if x["handle"].lower() not in {c.get("handle", "").lower() for c in cur}]
     json.dump(cur, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    print(f"Pedidos de vídeos: {len(out)} torneios novos para a semana de {start:%d/%m} ({', '.join(x['handle'] for x in out) or 'nenhum'}).")
+    print(f"Pedidos de vídeos: {len(out)} torneios novos entre {start:%d/%m} e {end:%d/%m} ({', '.join(x['handle'] for x in out) or 'nenhum'}).")
     return [OUT, "handles_torneios.json"]
 
 

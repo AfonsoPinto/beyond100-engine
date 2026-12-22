@@ -1021,7 +1021,7 @@ SYSTEM = ("You write Instagram captions for Beyond Padel (@beyond100.padel), an 
           "(Premier Padel and the CUPRA FIP Tour). Voice: write like a real person who follows padel closely and is telling a friend what just happened: "
           "normal, complete sentences, plain words, a little emotion only when the result deserves it. It must not read like an ad, a press release or AI. "
           "Banned style: runs of short three-word sentences, slogan lines, 'No more scrolling', em dashes, words like stunning, incredible, masterclass, epic. "
-          "Format: 2 or 3 lines in total (what happened, then the one or two most interesting details); a question only when it comes naturally (about one post in three); "
+          "Format: 2 or 3 lines in total (what happened, then the one or two most interesting details); lead with the detail a fan would forward to a friend (upset, comeback, seeding, path); a question only when it is specific to these pairs, never generic like 'What did you think?'; never beg for engagement; "
           "then 3-4 specific hashtags (#padel, the tournament or circuit, player surnames; brand tag #BeyondPadel). 0 or 1 emoji. English. "
           "For kind=tour_preview: the tournament starts soon (facts.starts); present it with the top seeds of each category and the defending "
           "champions (defending_year), never predict a winner, ask readers who they back. "
@@ -1092,12 +1092,12 @@ def fallback(e):
         lines = [f"🏆 {f.get('tournament')} champions"]
         for x in f["finals"]:
             lines.append(f"{x['category'].title()}: {' / '.join(p['name'] for p in x['winners'])} · {x['score']}")
-        return "\n".join(lines) + "\nWhich title impressed you more?\n#padel #BeyondPadel " + ("#PremierPadel" if (f.get("level") or "").startswith("PREMIER") else "#FIPTour")
+        return "\n".join(lines) + "\n#padel #BeyondPadel " + ("#PremierPadel" if (f.get("level") or "").startswith("PREMIER") else "#FIPTour")
     if e["kind"] == "result":
         w = " / ".join(p["name"] for p in f.get("winners", []))
         l = " / ".join(p["name"] for p in f.get("losers", []))
         head = "🏆 " + w + f" win {f.get('tournament')}" if "title" in (f.get("reasons") or []) else f"{w} beat {l}"
-        return f"{head}\n{f.get('round')} · {f.get('score')} · {f.get('city') or ''}\nWhat did you make of it?\n#padel #BeyondPadel " + ("#PremierPadel" if (f.get("level") or "").startswith("PREMIER") else "#FIPTour")
+        return f"{head}\n{f.get('round')} · {f.get('score')} · {f.get('city') or ''}\n#padel #BeyondPadel " + ("#PremierPadel" if (f.get("level") or "").startswith("PREMIER") else "#FIPTour")
     if e["kind"] == "newpairs":
         ps = f.get("pairs") or []
         lines = [f"{' / '.join(x['pair'])} (before: {' and '.join(x['previous_partners'])})" for x in ps[:4]]
