@@ -145,7 +145,7 @@ async function reelsCard(sp){
   const it=(((f.data||{}).items)||[]).filter(r=>r.sport===sp).slice().reverse().slice(0,10);
   const which=sp==="padel"?"P1, P2, Majors e Finals":"Grand Slams, 1000 e 500";
   if(!it.length)return `<div class="card"><h3>Reels</h3><p class="mut">Ainda não há Reels. São feitos sozinhos quando acaba a final de um torneio grande (${which}): o quadro do torneio na noite da final e o ponto de campeonato no dia seguinte às 12h30.</p></div>`;
-  const K={bracket:"Quadro do torneio",point:"Ponto de campeonato",rbcp:"Vídeo oficial (Red Bull)",rbcp_top3:"Top 3 points (Red Bull)"};
+  const K={bracket:"Quadro do torneio",point:"Ponto de campeonato",rbcp:"Vídeo oficial (Red Bull)",rbcp_top3:"Top 3 points (Red Bull)",player_clip:"Vídeo de atleta",tvideo:"Vídeo do torneio"};
   const rows=it.map(r=>{const due=new Date(r.due).getTime(),pub=done.has(r.id)||!!r.posted,ready=due<=now;
     const wait=r.approval==="pending"&&!okd.has(r.id)&&!r.posted&&!r.skipped;const st=wait?'<span class="tag" style="background:#f5c542;color:#0e3a2d">à espera da tua aprovação</span>':r.posted?`<span class="tag ok">publicado sozinho ${fmtTs(r.posted)}</span>`:pub?'<span class="tag ok">publicado</span>':r.skipped?`<span class="tag">não saiu (${esc(r.skipped)})</span>`:ready?'<span class="tag" style="background:var(--v);color:#0e3a2d">publica agora</span>':`<span class="tag">publica ${fmtTs(r.due)}</span>`;
     return `<tr><td><video src="/reels/${esc(r.file)}" controls playsinline preload="metadata" width="96" style="border-radius:8px;background:#000"></video></td>
@@ -268,6 +268,9 @@ async function hoje(my){
   const por=(resp||[]).filter(x=>x.conta===ACC()&&/aprovar/i.test(x.resposta||""));
   if(por.length)need.push(`<b>${por.length} resposta${por.length>1?"s":""} por aprovar</b> no Instagram — fala com o Claude (Pessoas mostra quais).`);
   if((cf||[]).length)need.push(`<b>${cf.length} torneio${cf.length>1?"s":""} sem categoria</b> — Ferramentas → Categorias.`);
+  try{const [rf,ap]=await Promise.all([rd("reels.json",{}),rd("reel_approved_ids.json",[])]);const okd=new Set((ap||[]).map(String));
+    const w=((rf||{}).items||[]).filter(r=>r.sport===sport&&r.approval==="pending"&&!okd.has(String(r.id))&&!r.posted&&!r.skipped);
+    if(w.length)need.push(`<b>${w.length} Reel${w.length>1?"s":""} à espera do teu OK</b> (${esc(w.map(r=>r.champ).join(", "))}) — Publicações → Reels.`)}catch(e){}
   const exp=(d,n)=>Math.round((new Date(d+"T00:00:00Z").getTime()+n*864e5-Date.now())/864e5);
   const vx=(vi||[]).filter(x=>exp(x.downloaded,7)<=2&&exp(x.downloaded,7)>=0).length,px=Object.values(ph||{}).filter(x=>exp(x.downloaded,182)<=7&&exp(x.downloaded,182)>=0).length;
   if(vx)need.push(`<b>${vx} vídeo${vx>1?"s":""} do Content Pool</b> expira${vx>1?"m":""} em 2 dias ou menos (saem sozinhos do repositório).`);

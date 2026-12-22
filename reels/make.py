@@ -351,7 +351,7 @@ def publish():
         due = dt.datetime.strptime(i["due"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
         if due > now(): continue
         # 8/12/2026 (análise: 3 de 9 Reels caducaram; os quadros não são notícia de última hora): quadro 72 h, resto 30 h
-        max_h = float(E("REEL_BRACKET_MAX_H", "72")) if i["kind"] == "bracket" else float(E("REEL_MAX_H", "30"))
+        max_h = float(E("REEL_BRACKET_MAX_H", "72")) if i["kind"] == "bracket" else 240.0 if i["kind"] == "player_clip" else float(E("REEL_MAX_H", "30"))   # vídeo de atleta: espera pelo OK até 10 dias
         if (now() - due).total_seconds() > max_h * 3600:
             i["skipped"] = "caducou"; changed = True; print(f"reels: {i['id']} caducou sem sair"); continue
         if i.get("hq") in ("queued", "pending") and (now() - due).total_seconds() < 3 * 3600:

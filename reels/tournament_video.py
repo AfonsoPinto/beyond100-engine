@@ -28,7 +28,24 @@ import unicodedata
 
 from PIL import Image, ImageDraw
 
-from reels.rbcp_video import W, H, NAVY, DEEP, CREAM, VOLT, SOFT, SAFE_L, SAFE_R, f, fit, pill, shade, dur
+from reels.rbcp_video import W, H, NAVY, DEEP, CREAM, VOLT, SOFT, SAFE_L, SAFE_R, f, fit, pill, dur
+
+# 22/12/2026 (Afonso): cada modalidade com as suas cores (ténis verde, padel azul) e o endereço do site no cartão final
+THEMES = {"tennis": ((14, 58, 45), (9, 40, 31), (176, 196, 183), "beyond100tennis.com"),
+          "padel": (NAVY, DEEP, SOFT, "beyond100tennis.com/padel")}
+
+
+def theme(sport):
+    global NAVY, DEEP, SOFT, SITE
+    NAVY, DEEP, SOFT, SITE = THEMES[sport]
+
+
+def shade(im, y0, y1, a0, a1):
+    """Sombra em degradê na cor da modalidade."""
+    d = ImageDraw.Draw(im)
+    for y in range(y0, y1):
+        d.line([(0, y), (W, y)], fill=DEEP + (int(a0 + (a1 - a0) * (y - y0) / max(1, y1 - y0)),))
+
 
 CAM = re.compile(r"(?:📷|📸|🎥|video(?:s)?\s*(?:by|:)|filmed\s*by|photo(?:s)?\s*(?:by|:))\s*@?([A-Za-z0-9._]{2,30})", re.I)
 AUTH_FILE = os.path.join("autorizadas", "torneios_autorizados.json")
@@ -37,6 +54,7 @@ MAX_AGE_H = float(os.environ.get("TV_MAX_AGE_H") or "30")            # jogos mai
 BROADCAST = re.compile(r"tennis\s*tv|challenger\s*tv|125\s*live|itf\s*live|broadcast|transmiss|bein|eurosport|espn|tennis\s*channel", re.I)
 ROUNDS = [(r"semi|1/2", 4, "SEMIFINAL"), (r"quarter|1/4", 3, "QUARTERFINAL"), (r"1/8|round of 16|r16", 2, "ROUND OF 16"),
           (r"1/16|round of 32|r32", 1, "ROUND OF 32"), (r"1/32|round of 64|r64|first round|1st round", 0, "FIRST ROUND"), (r"^\s*finals?\s*$", 5, "FINAL")]
+theme("tennis")                                                      # este módulo só faz ténis; player_clip muda para padel
 LAYER = {}                                                           # dados do jogo para os grafismos (ver render)
 
 
@@ -168,7 +186,10 @@ def end_layer():
     ft = f("Inter-ExtraBold.otf", 34)
     t = f"Follow {LAYER['account']}"
     pill(d, W / 2 - (d.textlength(t, font=ft) + 40) / 2, 1010, t, VOLT, NAVY, 34)
-    d.text((W / 2, 1220), LAYER["credit_line"], font=f("Inter-SemiBold.otf", 30), fill=SOFT, anchor="mm")
+    fs = f("Inter-ExtraBold.otf", 40)
+    d.text((W / 2, 1150), SITE, font=fs, fill=CREAM, anchor="mm")
+    d.text((W / 2, 1204), "Results, players and rankings", font=f("Inter-SemiBold.otf", 30), fill=SOFT, anchor="mm")
+    d.text((W / 2, 1330), LAYER["credit_line"], font=f("Inter-SemiBold.otf", 30), fill=SOFT, anchor="mm")
     return im
 
 
