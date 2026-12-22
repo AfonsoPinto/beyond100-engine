@@ -150,6 +150,7 @@ jobs:
           python -m padel.posts make || echo "padel: posts falharam (ignorado)"
           python -m padel.stories make || echo "padel: stories falharam (ignorado)"
           python players_spotlight.py || echo "spotlight falhou (ignorado)"
+          python seasonal_stories.py || echo "stories sazonais falharam (ignorado)"
           if [ "$FAST" != "1" ]; then python -m reels.rbcp_video || echo "reels RBCP: falharam (ignorado)"; fi
           if [ "$FAST" != "1" ]; then python -m reels.padel_highlights || echo "highlights de padel: falharam (ignorado)"; fi
           if [ "$FAST" != "1" ]; then python -c "import authorised; authorised.from_fixtures()" || echo "contactos agendados: falharam (ignorado)"; fi
