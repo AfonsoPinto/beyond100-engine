@@ -233,6 +233,36 @@ def flickr_find(name, all_=False):
     return found if all_ else None
 
 
+def openverse_find(name, all_=False):
+    """22/12/2026 (Afonso aprovou): Openverse (agregador grátis, sem chave) para fotos do Flickr com licença livre (CC BY,
+    CC0, domínio público e, se ALLOW_SA=1, CC BY-SA). Mesmas regras do flickr_find: nome completo e 'tennis' no título ou
+    nas etiquetas, imagem com pelo menos 800 px. Só a fonte Flickr (a Wikimedia já é coberta pela commons_search).
+    O Openverse não garante as licenças: o crédito e a página original ficam registados para conferir."""
+    import requests
+    lic = "by,cc0,pdm" + (",by-sa" if os.environ.get("ALLOW_SA") == "1" else "")
+    r = requests.get("https://api.openverse.org/v1/images/", params={"q": f'"{name}" tennis', "license": lic, "source": "flickr",
+                     "page_size": 20, "mature": "false"}, headers={"User-Agent": UA}, timeout=20)
+    r.raise_for_status()
+    time.sleep(0.5)
+    want = re.sub(r"[^a-z0-9]", "", slug(name))
+    found = []
+    names = {"by": "CC BY", "by-sa": "CC BY-SA", "cc0": "CC0", "pdm": "Public domain"}
+    for p in r.json().get("results") or []:
+        tags = " ".join(t.get("name", "") for t in p.get("tags") or [])
+        text = (p.get("title") or "") + " " + tags
+        if want not in re.sub(r"[^a-z0-9]", "", slug(text)) or "tennis" not in text.lower():
+            continue
+        if int(p.get("width") or 0) < 800 or not p.get("url"):
+            continue
+        lv = (p.get("license_version") or "").strip()
+        cand = {"url": p["url"], "license": (names.get(p.get("license"), p.get("license", "").upper()) + (" " + lv if lv and p.get("license") not in ("cc0", "pdm") else "")).strip(),
+                "artist": f"{p.get('creator') or 'Flickr user'} (Flickr)", "page": p.get("foreign_landing_url") or "", "taken": "", "via": "openverse"}
+        if not all_:
+            return cand
+        found.append(cand)
+    return found if all_ else None
+
+
 def commons_search(name, max_ratio=1.6, all_=False):
     """Procura ficheiros na Commons pelo nome do jogador (além da foto principal da Wikidata): licença livre aceite, nome completo no título,
     descrição ou categorias, largura >= 800 px. Devolve a mais recente (mesmo formato de commons_info) ou None. Sem chave."""
@@ -342,7 +372,7 @@ def _candidate(name, birthday=None):
     ratio = 1.15 if info else 1.6
     def _on(lst):
         return next((x for x in (lst or []) if not off_court(x.get("page"))), None)
-    for finder in (lambda nm: _on(commons_search(nm, ratio, all_=True)), flickr_find):    # outras fotos da Commons e, com chave, do Flickr
+    for finder in (lambda nm: _on(commons_search(nm, ratio, all_=True)), flickr_find, openverse_find):    # outras fotos da Commons e, com chave, do Flickr
         try:
             c = finder(name)
         except Exception as e:
@@ -493,7 +523,7 @@ def gallery(name, birthday=None, photo_dir=None, force=False):
     blocked = set(_load(os.path.join(photo_dir, "blocked_pages.json"), []))
     cut = recent_cutoff()
     cands = []
-    for finder in (lambda nm: commons_search(nm, 1.15, all_=True), lambda nm: flickr_find(nm, all_=True)):
+    for finder in (lambda nm: commons_search(nm, 1.15, all_=True), lambda nm: flickr_find(nm, all_=True), lambda nm: openverse_find(nm, all_=True)):
         try:
             cands += finder(name) or []
         except Exception as e:
