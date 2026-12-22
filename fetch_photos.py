@@ -242,8 +242,11 @@ def openverse_find(name, all_=False):
     lic = "by,cc0,pdm" + (",by-sa" if os.environ.get("ALLOW_SA") == "1" else "")
     r = requests.get("https://api.openverse.org/v1/images/", params={"q": f'"{name}" tennis', "license": lic, "source": "flickr",
                      "page_size": 20, "mature": "false"}, headers={"User-Agent": UA}, timeout=20)
+    if r.status_code == 429:                                         # limite do acesso anónimo (comum nos servidores do GitHub): tenta noutra ronda
+        print(f"openverse: limite de pedidos ({name}), fica para depois", file=sys.stderr)
+        return [] if all_ else None
     r.raise_for_status()
-    time.sleep(0.5)
+    time.sleep(1.5)
     want = re.sub(r"[^a-z0-9]", "", slug(name))
     found = []
     names = {"by": "CC BY", "by-sa": "CC BY-SA", "cc0": "CC0", "pdm": "Public domain"}
