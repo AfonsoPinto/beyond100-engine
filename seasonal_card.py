@@ -31,7 +31,7 @@ LOOK = {
     "easter": ("#2e4a18", "#fffae6", "#ffe496", "round", "EASTER"),
     "halloween": ("#0a0402", "#ff9628", "#ff8014", "creep", "31 OCTOBER"),
     "xmas": ("#0a2a1c", "#f3e6c8", "#ff4b4b", "serif", "SEASON'S GREETINGS"),
-    "ny": ("#0b1430", "#ffe9a8", "#f4c95d", "anton", "HAPPY NEW YEAR"),
+    "ny": ("#0b1430", "#ffe9a8", "#f4c95d", "anton", "HAPPY NEW YEAR"),  # botão: texto branco
 }
 TITLE = {"valentine": "LOVE ALL.", "halloween": "HAPPY HALLOWEEN", "women": "Women's Day", "easter": "Happy Easter", "finals": "FINALS WEEK"}
 
@@ -119,20 +119,37 @@ def _wrap(e, kicker, title, sub, big, people, cta, photo, theme):
 
 
 def _festive(e, kicker, title, sub, big, people, cta, photo, theme):
-    """Natal e Ano Novo: cartão maior, com neve (ou confetes) a cair e os jogadores pendurados como bolas de Natal."""
+    """Natal e Ano Novo (22/12, Afonso: a faixa era pouco e o cartão grande demais): faixa média, com neve ou confetes,
+    título em letra grande e os jogadores pendurados como bolas de Natal, sem foto de fundo nem textos longos."""
     d, l, a, fnt, _k = LOOK[theme]
     cols = ["#ffffff"] if theme == "xmas" else ["#f4c95d", "#ff5c8a", "#5ce1e6", "#ffffff"]
-    fx = "".join(f'<i style="left:{(k * 41) % 100}%;width:{4 + k % 4}px;height:{4 + k % 4}px;background:{cols[k % len(cols)]};'
-                 f'animation-duration:{6 + (k * 7) % 9}s;animation-delay:-{(k * 1.7) % 9:.1f}s"></i>' for k in range(34))
-    ph = f'<div class="sx-ph"><img src="{esc(photo)}" alt="" loading="eager" decoding="async"></div>' if photo else ""
-    bg = f"<div class=\"sx-big\"><b>{esc(big[0])}</b><span>{esc(big[1])}</span></div>" if big else ""
-    orn = "".join(f'<a href="{esc(p["href"])}"><img src="{esc(p["img"])}" alt="" loading="lazy"><b>{esc(p["name"])}</b><small>{esc(p["stat"])}</small></a>'
+    fx = "".join(f'<i style="left:{(k * 41) % 100}%;width:{3 + k % 3}px;height:{3 + k % 3}px;background:{cols[k % len(cols)]};'
+                 f'animation-duration:{6 + (k * 7) % 9}s;animation-delay:-{(k * 1.7) % 9:.1f}s"></i>' for k in range(22))
+    orn = "".join(f'<a href="{esc(p["href"])}" title="{esc(p["name"])} · {esc(p["stat"])}"><img src="{esc(p["img"])}" alt="{esc(p["name"])}" loading="lazy"></a>'
                   for p in [q for q in people if q.get("img")][:5])
-    ct = "".join(f'<a href="{esc(h)}"{" rel=noopener" if h.startswith("http") else ""}>{esc(t)}</a>' for t, h in cta)
-    return (f'<style>{CSS}</style><section class="sx big" style="--d:{d};--l:{l};--a:{a}" aria-label="{esc(e[4].title())}">{ph}'
+    line = {"xmas": "From everyone at {who}. See you in {y}.", "ny": "{y}: the names we think break through."}[theme]
+    who = "Beyond Padel" if "padel" in cta[0][1] else "Beyond100"
+    yr = e[0].split("-")[1]; y = str(int(yr) + 1) if theme == "xmas" else yr
+    return (f'<style>{CSS}{MID}</style><section class="sxm" style="--d:{d};--a:{a}" aria-label="{esc(e[4].title())}">'
             f'<div class="sx-fx{" c" if theme == "ny" else ""}">{fx}</div>'
-            f'<div class="sx-tx"><span class="sx-k">{esc(kicker)}</span><h2 class="sx-t f-{fnt}">{title}</h2><p class="sx-s">{esc(sub)}</p>'
-            f'{bg}<div class="sx-orn">{orn}</div><div class="sx-cta">{ct}</div></div></section>')
+            f'<div class="sxm-t"><h2 class="f-{fnt}">{title}</h2><p>{esc(line.format(who=who, y=y))}</p></div>'
+            f'<div class="sxm-o">{orn}</div><a class="sxm-b" href="{esc(cta[0][1])}" rel="noopener"{' style="color:#0b1430"' if theme == "ny" else ""}>{esc(cta[0][0])}</a></section>')
+
+
+MID = """
+.sxm{position:relative;overflow:hidden;border-radius:18px;margin:12px 0 16px;padding:16px 22px;background:radial-gradient(120% 140% at 0 0,color-mix(in srgb,var(--d) 70%,#2a5a3e),var(--d));
+ color:#fff;display:flex;align-items:center;gap:18px 24px;flex-wrap:wrap;isolation:isolate}
+.sxm .sx-fx{z-index:-1}.sxm .sx-fx i{animation-name:sxm}@keyframes sxm{to{transform:translateY(200px) translateX(20px) rotate(300deg)}}
+.sxm-t{min-width:0}.sxm-t h2{margin:0;font-size:clamp(32px,4.2vw,46px);line-height:1}.sxm-t h2 em{font-style:normal;color:var(--a)}
+.sxm-t p{margin:4px 0 0;font:600 14px/1.35 Inter,system-ui,sans-serif;opacity:.9}
+.sxm-o{display:flex;gap:10px;margin-left:auto}
+.sxm-o a{display:flex;flex-direction:column;align-items:center;text-decoration:none}
+.sxm-o a:before{content:"";width:2px;height:14px;background:rgba(255,255,255,.55)}
+.sxm-o img{width:54px;height:54px;border-radius:50%;object-fit:cover;border:3px solid var(--a);box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.sxm-o a:nth-child(even) img{border-color:#f3d27a}.sxm-o a:nth-child(odd){margin-top:-8px}
+.sxm-b{font:800 13px/1 Inter,system-ui,sans-serif;padding:11px 15px;border-radius:99px;background:var(--a);color:#fff;text-decoration:none;white-space:nowrap}
+@media(max-width:720px){.sxm{padding:14px 16px}.sxm-o{margin-left:0}.sxm-o img{width:46px;height:46px}.sxm-b{width:100%;text-align:center}}
+"""
 
 
 def _festive_event(today):
