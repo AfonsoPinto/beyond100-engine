@@ -2811,7 +2811,12 @@ def page_index_v2(db):
              ("power", "Power Ranking", "Best form, last 30 days"), ("race", "Race to the Finals", "Who makes Barcelona")]
     rest += '<div class="pd-quick ui-quick">' + "".join(f'<a href="/padel/{k}.html"><b>{v}</b><span>{d}</span></a>' for k, v, d in links) + "</div>"
     rest += _nl_inline("Get the padel week in one email")
-    body = f"<style>{pu.CSS}</style>" + __import__("pwa").your_players("padel") + home_ui.page(lead, side, rest)
+    try:                                                              # 22/12/2026: cartão de época no topo da home
+        import seasonal_card
+        sx = seasonal_card.padel(db.ranks, has_photo, ppath)
+    except Exception as e_:
+        print(f"Cartão de época (padel): {type(e_).__name__}: {e_}"); sx = ""
+    body = f"<style>{pu.CSS}</style>" + __import__("pwa").your_players("padel") + sx + home_ui.page(lead, side, rest)
     return shell("Beyond Padel · Premier Padel and FIP Tour results, draws and rankings", body, "/padel/index.html", tab="index")
 
 
