@@ -28,7 +28,7 @@ def _load(p, d):
 
 
 def people(kind, year, sport):
-    spec = _load(os.path.join("especiais", f"{kind}-{year}.json"), {}).get(sport)
+    spec = None if kind == "x" else _load(os.path.join("especiais", f"{kind}-{year}.json"), {}).get(sport)
     if spec:
         return [p for p in spec if p.get("photo") and os.path.exists(p["photo"])]
     lista = [e for e in _load("autorizadas/lista.json", []) if e.get("sport") == sport]
@@ -117,9 +117,128 @@ def run(now=None):
         print(f"Sazonal {sport}: story {sid} na fila ({len(tags)} marcados).")
 
 
+
+
+# ── Outras épocas (22/12/2026): Grand Slams, início/fim de época, Dia da Mulher, Namorados, Páscoa, Halloween ──
+import math, random
+import cairocffi as cairo
+import seasonal_calendar as SC
+
+THEME = {"slam": ((233, 205, 140), "trophy"), "season": (VOLT, "ball"), "wrap": (VOLT, "ball"), "finals": ((233, 205, 140), "trophy"),
+         "women": ((196, 150, 255), "spark"), "valentine": ((255, 110, 130), "heart"), "easter": ((246, 214, 140), "egg"), "halloween": ((255, 140, 40), "bat")}
+
+
+def _motif(c, kind, col, seed):
+    r = random.Random(seed); rgb = M.rgb
+    for _ in range(14):
+        x, y, s = r.uniform(60, W - 60), r.choice([r.uniform(250, 700), r.uniform(1600, 1820)]), r.uniform(18, 40)
+        c.save(); c.translate(x, y); c.rotate(r.uniform(-.4, .4)); c.set_source_rgba(*rgb(col, r.uniform(.35, .8)))
+        if kind == "heart":
+            c.move_to(0, s * .35); c.curve_to(-s, -s * .3, -s * .4, -s, 0, -s * .35); c.curve_to(s * .4, -s, s, -s * .3, 0, s * .35); c.fill()
+        elif kind == "egg":
+            c.scale(.78, 1); c.arc(0, 0, s * .6, 0, 2 * math.pi); c.fill()
+        elif kind == "bat":
+            c.move_to(-s, 0); c.curve_to(-s * .6, -s * .5, -s * .3, -s * .1, 0, -s * .3); c.curve_to(s * .3, -s * .1, s * .6, -s * .5, s, 0)
+            c.curve_to(s * .6, -s * .1, s * .3, s * .2, 0, 0); c.curve_to(-s * .3, s * .2, -s * .6, -s * .1, -s, 0); c.fill()
+        elif kind == "trophy":
+            c.rectangle(-s * .35, -s * .5, s * .7, s * .55); c.fill(); c.rectangle(-s * .1, 0, s * .2, s * .35); c.fill(); c.rectangle(-s * .3, s * .35, s * .6, s * .12); c.fill()
+        elif kind == "spark":
+            c.move_to(0, -s * .6)
+            for k, (dx, dy) in enumerate([(s * .15, -s * .15), (s * .6, 0), (s * .15, s * .15), (0, s * .6), (-s * .15, s * .15), (-s * .6, 0), (-s * .15, -s * .15)]): c.line_to(dx, dy)
+            c.close_path(); c.fill()
+        else:
+            c.arc(0, 0, s * .45, 0, 2 * math.pi); c.fill()
+        c.restore()
+
+
+def event_story(sport, e, ps):
+    eid, title, sub, theme = e[0], e[6], e[7], e[8]
+    P = M.PAL[sport]; col, motif = THEME.get(theme, (VOLT, "ball")); M.W, M.H = W, H
+    try:
+        im = M.bg(sport, hash(eid) % 97); s, c = M.layer(); _motif(c, motif, col, hash(eid) % 991); im.alpha_composite(M.to_pil(s))
+    finally:
+        M.W, M.H = 1080, 1350
+    tags = faces(im, ps[:4], 900)
+    d = ImageDraw.Draw(im)
+    d.text((W // 2, 300), P["brand"], font=f("Inter-ExtraBold.otf", 32), fill=col, anchor="mm")
+    sz = 160
+    while d.textlength(title, font=f("InterDisplay-Black.otf", sz)) > W - 120: sz -= 6
+    d.text((W // 2, 470), title, font=f("InterDisplay-Black.otf", sz), fill=CREAM, anchor="mm")
+    lines, cur = [], ""
+    for w in sub.split():
+        t = (cur + " " + w).strip()
+        if d.textlength(t, font=f("Inter-SemiBold.otf", 42)) > W - 180: lines.append(cur); cur = w
+        else: cur = t
+    lines.append(cur)
+    for i, ln in enumerate(lines[:2]): d.text((W // 2, 600 + i * 56), ln, font=f("Inter-SemiBold.otf", 42), fill=col, anchor="mm")
+    d.text((W // 2, 1560), P["follow"], font=f("Inter-SemiBold.otf", 30), fill=CREAM, anchor="mm")
+    return im.convert("RGB"), tags
+
+
+def _ranked_tennis(tour=None, lo=101, hi=250, n=12):
+    """Jogadores do ranking 101–250 com foto licenciada no site (photos/<slug>.jpg) e conta conhecida."""
+    import re, unicodedata
+    slug = lambda t: re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()).strip("-")
+    er = _load("espn_rank.json", {}); hd = {k.lower(): v for k, v in _load("handles.json", {}).items() if isinstance(v, str)}
+    out = []
+    for t in ([tour] if tour else ["atp", "wta"]):
+        for x in er.get(t, []):
+            fp = os.path.join("photos", slug(x["n"]) + ".jpg"); h = hd.get(x["n"].lower())
+            if lo <= x["r"] <= hi and h and os.path.exists(fp):
+                out.append({"name": x["n"], "handle": h, "photo": fp, "r": x["r"]})
+    out.sort(key=lambda p: p["r"])
+    return out[:n]
+
+
+def event_people(e, sport):
+    ps = people("x", 0, sport)                                       # autorizados com foto (1.º: são os que mais repartilham)
+    if sport == "tennis":
+        seen = {p["name"] for p in ps}
+        ps += [p for p in _ranked_tennis("wta" if e[8] == "women" else None) if p["name"] not in seen]
+    if e[8] == "women":
+        if sport == "tennis":
+            women = {x["n"] for x in _load("espn_rank.json", {}).get("wta", [])}
+        else:
+            pl = _load(os.path.join("padel", "data", "players.json"), [])
+            women = {x.get("name") for x in (pl if isinstance(pl, list) else pl.values()) if x.get("category") == "women"}
+        ps = [p for p in ps if p["name"] in women]
+    au = [p for p in ps if "r" not in p]; rest = [p for p in ps if "r" in p]
+    random.Random(e[0]).shuffle(au); random.Random(e[0] + "r").shuffle(rest)
+    return (au[:2] + rest)[:4] if rest else au[:4]
+
+
+def run_events(now=None):
+    now = now or dt.datetime.now(ZoneInfo("Europe/Lisbon"))
+    if now.hour < 18:
+        return
+    for sport in ("tennis", "padel"):
+        e = SC.current(now.date(), sport)
+        if not e or e[1] != now.date():
+            continue
+        sid = e[0]
+        if sport == "tennis":
+            qf, name, outdir = "stories.json", f"story-{sid}.jpg", "posts"
+        else:
+            from padel import posts as pp
+            qf, name, outdir = os.path.join("padel", "data", "stories.json"), f"padel-story-{sid}.jpg", pp.POSTS_DIR
+        q = _load(qf, [])
+        if any(x["id"] == sid for x in q):
+            continue
+        ps = event_people(e, sport)
+        if len(ps) < 2:
+            print(f"Época {sid} ({sport}): menos de 2 jogadores com foto real, não sai.")
+            continue
+        img, tags = event_story(sport, e, ps)
+        os.makedirs(outdir, exist_ok=True); img.save(os.path.join(outdir, name), quality=92)
+        q.append({"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime()), "tags": tags})
+        json.dump(q[-40:], open(qf, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        print(f"Época {sport}: story {sid} na fila ({len(tags)} marcados).")
+
+
 if __name__ == "__main__":
     import sys
     if "--test" in sys.argv:
         run(dt.datetime(2026, 12, 24, 18, 30, tzinfo=ZoneInfo("Europe/Lisbon")))
     else:
         run()
+        run_events()

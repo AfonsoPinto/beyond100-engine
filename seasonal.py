@@ -30,7 +30,13 @@ background:linear-gradient(100deg,var(--season-a,#0e3a2d),var(--season-b,#08221a
 def banner(sport="tennis", today=None):
     kind, year = season(today)
     if not kind:
-        return ""
+        import seasonal_calendar as SC                                # 22/12/2026: outras épocas (Slams, início/fim de época, datas festivas)
+        e = SC.current(today or dt.datetime.now(ZoneInfo("Europe/Lisbon")).date(), sport)
+        if not e:
+            return ""
+        dots = "".join(f'<i style="left:{(k * 37) % 100}%;animation-delay:-{(k * 1.3) % 7:.1f}s"></i>' for k in range(10))
+        cls = "season ny" + (" season-padel" if sport == "padel" else "")
+        return f'<style>{CSS}</style><div class="{cls}" role="note">{dots}<span><b>{e[4]}</b> &nbsp;{e[5]}</span><a href="{IG[sport]}" rel="noopener">Follow on Instagram →</a></div>'
     dots = "".join(f'<i style="left:{(k * 37) % 100}%;animation-delay:-{(k * 1.3) % 7:.1f}s"></i>' for k in range(14))
     who = "Beyond100" if sport == "tennis" else "Beyond Padel"
     if kind == "xmas":
