@@ -48,10 +48,10 @@ def events(y):
          "WOMEN'S DAY", "Celebrating the women of the tour.", "women"),
         (f"valentine-{y}", D(y, 2, 14), D(y, 2, 14), ("tennis", "padel"), "HAPPY VALENTINE'S DAY", "Love all: the only score where nobody loses.",
          "VALENTINE'S", "To the best partnerships on court.", "valentine"),
-        (f"easter-{y}", easter(y), easter(y) + dt.timedelta(1), ("tennis", "padel"), "HAPPY EASTER", "Enjoy the break, the clay season is close.",
-         "HAPPY EASTER", "Enjoy the break. The clay season is close.", "easter"),
-        (f"halloween-{y}", D(y, 10, 31), D(y, 10, 31), ("tennis", "padel"), "HAPPY HALLOWEEN", "The scariest thing on tour: a third-set tiebreak.",
-         "HALLOWEEN", "The scariest thing on tour: a third-set tiebreak.", "halloween"),
+        (f"easter-{y}", easter(y), easter(y) + dt.timedelta(1), ("tennis", "padel"), "HAPPY EASTER", "Enjoy the break. See you back on court.",
+         "HAPPY EASTER", "Enjoy the break. See you back on court.", "easter"),
+        (f"halloween-{y}", D(y, 10, 31), D(y, 10, 31), ("tennis", "padel"), "HAPPY HALLOWEEN", "The scariest thing on tour: a deciding-set tiebreak.",
+         "HALLOWEEN", "The scariest thing on tour: a deciding-set tiebreak.", "halloween"),
     ]
     return ev
 

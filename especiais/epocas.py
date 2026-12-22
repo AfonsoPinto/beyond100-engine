@@ -260,7 +260,7 @@ def easter(sport, e, ps):
     c.arc(-1.32, 0, .88, -.95, .95); c.stroke(); c.arc(1.32, 0, .88, math.pi - .95, math.pi + .95); c.stroke(); c.restore()
     im.alpha_composite(M.to_pil(s)); d = ImageDraw.Draw(im); brand(d, P, GREEN)
     d.text((W // 2, 1290), "Happy Easter", font=fit_font(d, "Happy Easter", "Fredoka.ttf", 150, W - 120), fill=P["bg"], anchor="ms")
-    d.text((W // 2, 1312), "Enjoy the break. The clay season is close.", font=M.f("Inter-SemiBold.otf", 34), fill=GREEN, anchor="ma")
+    d.text((W // 2, 1312), "Enjoy the break. See you back on court.", font=M.f("Inter-SemiBold.otf", 34), fill=GREEN, anchor="ma")
     tags = [hero_tag(ps[0], .38)]; strip(im, ps[1:4], 1400, GREEN, P["bg"], tags)
     return im.convert("RGB"), tags
 
@@ -293,7 +293,7 @@ def halloween(sport, e, ps):
     im.alpha_composite(M.to_pil(s)); d = ImageDraw.Draw(im); brand(d, P, ORANGE)
     d.text((80, 1060), "HAPPY", font=F("Creepster.ttf", 200), fill=ORANGE, anchor="ls")
     d.text((80, 1250), "HALLOWEEN", font=fit_font(d, "HALLOWEEN", "Creepster.ttf", 210, W - 160), fill=WHITE, anchor="ls")
-    d.text((82, 1290), "The scariest thing on tour: a third-set tiebreak.", font=M.f("Inter-SemiBold.otf", 32), fill=ORANGE)
+    d.text((82, 1290), "The scariest thing on tour: a deciding-set tiebreak.", font=M.f("Inter-SemiBold.otf", 32), fill=ORANGE)
     tags = [hero_tag(ps[0], .4)]; strip(im, ps[1:4], 1400, ORANGE, WHITE, tags)
     return im.convert("RGB"), tags
 
