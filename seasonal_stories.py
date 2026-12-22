@@ -228,7 +228,10 @@ def run_events(now=None):
         if len(ps) < 2:
             print(f"Época {sid} ({sport}): menos de 2 jogadores com foto real, não sai.")
             continue
-        img, tags = event_story(sport, e, ps)
+        from especiais import epocas as EP
+        img, tags = EP.DRAW.get(e[8], event_story)(sport, e, ps)
+        if img is None:
+            print(f"Época {sid} ({sport}): sem dados para o desenho, não sai."); continue
         os.makedirs(outdir, exist_ok=True); img.save(os.path.join(outdir, name), quality=92)
         q.append({"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime()), "tags": tags})
         json.dump(q[-40:], open(qf, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
