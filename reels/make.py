@@ -307,7 +307,9 @@ def _reel_story(i, vid):
         import ig_api
         if not ig_api.available(i["sport"]) or os.environ.get("REEL_STORY", "1") != "1":
             return
-        tags = [{"username": u, "x": 0.5, "y": 0.88} for u in ("redbull", "premierpadel")] if i["kind"] in ("rbcp", "rbcp_top3") else None
+        # 22/12/2026 (Afonso: a marcação é "importantíssima"): a story do Reel marca também os atletas do Reel, em todos os tipos
+        us = list(dict.fromkeys((["redbull", "premierpadel"] if i["kind"] in ("rbcp", "rbcp_top3") else []) + [str(u).lstrip("@") for u in i.get("tags") or []]))[:10]
+        tags = [{"username": u, "x": 0.5, "y": round(0.88 - 0.05 * k, 2)} for k, u in enumerate(us)] or None
         try:
             ig_api.publish_story(i["sport"], video_url=vid, user_tags=tags)
         except ig_api.IGError as er:
@@ -388,6 +390,8 @@ def publish():
                             if ig_api.LAST_COLLAB:
                                 i["collab"] = ig_api.LAST_COLLAB
                         except ig_api.IGError as er0:   # marcação recusada (conta privada/errada): sai sem ela
+                            if i.get("kind") == "player_clip":   # 22/12/2026: vídeo de um atleta nunca sai sem o marcar
+                                raise
                             print(f"reels: marcação de {i['id']} recusada ({str(er0)[:80]}), publica sem ela")
                             ok, msg = True, ig_api.publish_reel(i["sport"], vid, i["caption"])
                     else:
