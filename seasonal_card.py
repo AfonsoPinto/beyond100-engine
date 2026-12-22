@@ -107,6 +107,8 @@ def _theme(e):
 def _wrap(e, kicker, title, sub, big, people, cta, photo, theme):
     if theme in ("xmas", "ny"):
         return _festive(e, kicker, title, sub, big, people, cta, photo, theme)
+    if os.environ.get("SEASON_CARD_BIG") != "1":                      # 22/12: tamanho médio em todas as épocas (Afonso)
+        return _mid(e, kicker, title, sub, big, people, cta, theme)
     d, l, a, fnt, _k = LOOK.get(theme, LOOK["season"])
     ph = f'<div class="sx-ph"><img src="{esc(photo)}" alt="" loading="eager" decoding="async"></div>' if photo else ""
     bg = f"<div class=\"sx-big\"><b>{esc(big[0])}</b><span>{esc(big[1])}</span></div>" if big else ""
@@ -136,10 +138,23 @@ def _festive(e, kicker, title, sub, big, people, cta, photo, theme):
             f'<div class="sxm-o">{orn}</div><a class="sxm-b" href="{esc(cta[0][1])}" rel="noopener"{' style="color:#0b1430"' if theme == "ny" else ""}>{esc(cta[0][0])}</a></section>')
 
 
+def _mid(e, kicker, title, sub, big, people, cta, theme):
+    d, l, a, fnt, _k = LOOK.get(theme, LOOK["season"])
+    line = f"{big[0]} {big[1]}." if big else (e[5] if len(e[5]) < 90 else sub.split(".")[0] + ".")
+    orn = "".join(f'<a href="{esc(p["href"])}" title="{esc(p["name"])} · {esc(p["stat"])}"><img src="{esc(p["img"])}" alt="{esc(p["name"])}" loading="lazy"></a>'
+                  for p in [q for q in people if q.get("img")][:5])
+    ink = "#fff" if theme in ("valentine", "xmas") else d
+    return (f'<style>{CSS}{MID}</style><section class="sxm flat" style="--d:{d};--a:{a}" aria-label="{esc(e[4].title())}">'
+            f'<div class="sxm-t"><span class="sxm-k">{esc(kicker)}</span><h2 class="f-{fnt}">{title}</h2><p>{esc(line)}</p></div>'
+            f'<div class="sxm-o">{orn}</div><a class="sxm-b" href="{esc(cta[0][1])}" rel="noopener" style="color:{ink}">{esc(cta[0][0])}</a></section>')
+
+
 MID = """
 .sxm{position:relative;overflow:hidden;border-radius:18px;margin:12px 0 16px;padding:16px 22px;background:radial-gradient(120% 140% at 0 0,color-mix(in srgb,var(--d) 70%,#2a5a3e),var(--d));
  color:#fff;display:flex;align-items:center;gap:18px 24px;flex-wrap:wrap;isolation:isolate}
 .sxm .sx-fx{z-index:-1}.sxm .sx-fx i{animation-name:sxm}@keyframes sxm{to{transform:translateY(200px) translateX(20px) rotate(300deg)}}
+.sxm.flat .sxm-o a:before{display:none}.sxm.flat .sxm-o a:nth-child(odd){margin-top:0}
+.sxm-k{display:inline-block;font:800 11px/1 Inter,system-ui,sans-serif;letter-spacing:.08em;color:var(--a);margin-bottom:6px}
 .sxm-t{min-width:0}.sxm-t h2{margin:0;font-size:clamp(32px,4.2vw,46px);line-height:1}.sxm-t h2 em{font-style:normal;color:var(--a)}
 .sxm-t p{margin:4px 0 0;font:600 14px/1.35 Inter,system-ui,sans-serif;opacity:.9}
 .sxm-o{display:flex;gap:10px;margin-left:auto}
