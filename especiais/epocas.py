@@ -226,27 +226,20 @@ def heart_mask(cx, cy, s):
 
 
 def valentine(sport, e, ps):
-    P = M.PAL[sport]; RED, PINK = (210, 20, 60), (255, 190, 205)
-    bg = Image.new("RGB", (W, H)); bd = ImageDraw.Draw(bg)
-    for y in range(H): t = y / H; bd.line([(0, y), (W, y)], fill=(int(255 - 40 * t), int(90 - 60 * t), int(120 - 70 * t)))
-    im = bg.convert("RGBA")
-    m = heart_mask(W / 2, 800, 27); bb = m.getbbox()
-    ph = Image.new("RGB", (W, H)); ph.paste(ImageOps.fit(Image.open(ps[0]["photo"]).convert("RGB"), (bb[2] - bb[0], bb[3] - bb[1]), centering=(.5, .3)), (bb[0], bb[1]))
-    glow = m.filter(ImageFilter.GaussianBlur(30))
-    im.paste(Image.new("RGB", (W, H), (255, 230, 236)), (0, 0), glow.point(lambda v: v * .6))
-    im.paste(ph, (0, 0), m)
-    ring = ImageChops.subtract(m.filter(ImageFilter.MaxFilter(15)), m); im.paste(Image.new("RGB", (W, H), WHITE), (0, 0), ring)
-    d = ImageDraw.Draw(im); brand(d, P, WHITE)
-    d.text((W // 2, 1385), "Happy Valentine's", font=fit_font(d, "Happy Valentine's", "Pacifico.ttf", 120, W - 120), fill=WHITE, anchor="ms")
-    d.text((W // 2, 1452), "To the best partnerships on court.", font=M.f("Inter-SemiBold.otf", 32), fill=WHITE, anchor="ma")
-    tags = [hero_tag(ps[0], .42)]
-    rest = ps[1:4]; d2 = ImageDraw.Draw(im)
-    for i, p in enumerate(rest):                                            # mini corações com os outros jogadores
-        cx = W / 2 + (i - (len(rest) - 1) / 2) * 250; mm = heart_mask(cx, 1600, 6.5)
-        a = ImageOps.fit(Image.open(p["photo"]).convert("RGB"), (W, H), centering=(.5, .4))
-        sub = Image.new("RGB", (W, H)); sub.paste(ImageOps.fit(Image.open(p["photo"]).convert("RGB"), (220, 220), centering=(.55, .4)), (int(cx - 110), 1490))
-        im.paste(sub, (0, 0), mm); im.paste(Image.new("RGB", (W, H), WHITE), (0, 0), ImageChops.subtract(mm.filter(ImageFilter.MaxFilter(7)), mm))
-        tags.append({"username": p["handle"].lstrip("@"), "x": round(cx / W, 3), "y": round(1600 / H, 3)})
+    """Namorados v3: no ténis e no padel 'love' é o zero, por isso 'LOVE ALL', a chamada do árbitro para 0-0."""
+    P = M.PAL[sport]; RED, PINK = (255, 60, 90), (255, 185, 200)
+    im = hero(ps[0]["photo"], (60, 0, 18), (255, 170, 185)); shade(im, (40, 0, 12))
+    m = heart_mask(W / 2 + 60, 700, 22)                                          # coração grande em contorno, por trás do título
+    ring = ImageChops.subtract(m.filter(ImageFilter.MaxFilter(11)), m)
+    glow = ring.filter(ImageFilter.GaussianBlur(14))
+    im.paste(Image.new("RGB", (W, H), RED), (0, 0), glow); im.paste(Image.new("RGB", (W, H), PINK), (0, 0), ring)
+    d = ImageDraw.Draw(im); brand(d, P, PINK)
+    d.rounded_rectangle([80, 330, 380, 392], radius=31, fill=RED); d.text((230, 361), "14 FEBRUARY", font=M.f("Inter-ExtraBold.otf", 28), fill=WHITE, anchor="mm")
+    d.text((74, 1065), "LOVE", font=F("Anton.ttf", 300), fill=WHITE, anchor="ls")
+    d.text((74, 1345), "ALL.", font=F("Anton.ttf", 300), fill=RED, anchor="ls")
+    d.text((80, 1385), "The only score where nobody loses.", font=M.f("Inter-SemiBold.otf", 36), fill=WHITE)
+    d.text((80, 1432), "Happy Valentine's Day.", font=F("DMSerifDisplay.ttf", 44), fill=PINK)
+    tags = [hero_tag(ps[0], .35)]; strip(im, ps[1:4], 1520, RED, WHITE, tags)
     return im.convert("RGB"), tags
 
 
