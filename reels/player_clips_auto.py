@@ -4,7 +4,7 @@ Uma vez por dia (API oficial do Instagram, sem Claude, sem browser, sem PC). Um 
   - o jogador está em autorizadas/lista.json e publicou o vídeo há menos de CLIP_MAX_AGE_D dias (7);
   - é vertical, dura 6 a 60 s e não é publicidade (nem parceria, sorteio, etc.);
   - tem contexto: o jogador teve jogo nos últimos 21 dias (o torneio vai no Reel), ou a modalidade está em pausa de época;
-  - o jogador não saiu num Reel nos últimos 21 dias (não repetir sempre os mesmos).
+  - o jogador não saiu num Reel nos últimos 10 dias (não repetir sempre os mesmos).
 No máximo um à espera por modalidade. Fica "pending": só sai depois de o Afonso o aprovar em Admin > Publicações > Reels.
 O atleta vai sempre marcado e creditado. Sem OK em 10 dias, caduca."""
 import datetime as dt
@@ -17,7 +17,8 @@ from reels import make as rm
 
 SEEN = "autorizadas/jogadores_videos.json"
 AGE_D = float(os.environ.get("CLIP_MAX_AGE_D") or "7")
-REPEAT_D = 21
+REPEAT_D = 10      # o mesmo atleta só volta a um Reel passado este prazo (24/12/2026, Afonso: 21 -> 10)
+CONTEXT_D = 21     # o último jogo conta como contexto até este prazo
 AD = re.compile(r"#ad\b|\bads?\b|#pub(li)?\b|\bpub\b|publicidad|sponsor|paid partnership|parceria|colaboraci[oó]n pagad|werbung|anzeige|giveaway|sorteo|sorteio|"
                 r"discount|descuento|desconto|\bcode\b|c[oó]digo|promo|shop|tienda|loja|link in bio|搭配|消費", re.I)
 C = {"por": "Portugal", "pt": "Portugal", "esp": "Spain", "es": "Spain", "pol": "Poland", "ger": "Germany", "ned": "Netherlands", "fra": "France", "fr": "France",
@@ -44,7 +45,7 @@ def off_season(sport, day):
 def facts(p, today):
     """(ranking, país, último torneio, género) a partir dos nossos dados."""
     names = {n.lower() for n in [p["name"]] + (p.get("aliases") or [])}
-    lim = (today - dt.timedelta(days=REPEAT_D)).isoformat()
+    lim = (today - dt.timedelta(days=CONTEXT_D)).isoformat()
     rank = country = last = gender = None
     if p["sport"] == "tennis":
         for v in _load("ranks.json", {}).values():
