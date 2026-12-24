@@ -742,6 +742,8 @@ def _tournament_top(singles, tag):
             if any(c[0] == g for c in cards):
                 continue
             W, L = r["p%d" % r["winner"]], r["p%d" % (3 - r["winner"])]
+            if not big(W["name"]):
+                continue
             sc = " ".join(f"{x}-{y}" for x, y in zip(r["games"][r["winner"] - 1], r["games"][2 - r["winner"]]))
             cards.append((g, home_ui.lead(f"/m/{r['id']}.html", big(W["name"]), ini(W["name"]), [tag or "", "Champion"], W["name"],
                                           f"Beat {L['name']} {sc} in the final · {r.get('date', '')}")))

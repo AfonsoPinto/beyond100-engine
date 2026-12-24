@@ -983,6 +983,8 @@ def champions_head(t, db):
             WP, LP = team_players(fin, w), team_players(fin, "team_2" if w == "team_1" else "team_1")
             ph = next((f"/padel/img/{p.get('id')}.jpg" for p in WP if has_photo(p.get("id"))), "")
             sc = " ".join(f"{games(a if w == 'team_1' else b)}-{games(b if w == 'team_1' else a)}" for a, b in sets_of(fin))
+            if not ph:
+                continue
             c = photo_credit(next((p.get("id") for p in WP if has_photo(p.get("id"))), "")) or {}
             cards.append(home_ui.lead(mpath(fin), ph, "".join((disp(p).split()[-1] or "?")[0] for p in WP).upper(),
                                       [LEVEL_SHORT.get(t.get("level"), ""), f"{CAT[cat]} champions"], " / ".join(disp(p) for p in WP),
@@ -2703,7 +2705,8 @@ def page_index_v2(db):
     def sc(m, w):
         return " ".join(f"{games(a if w == 'team_1' else b)}-{games(b if w == 'team_1' else a)}" for a, b in sets_of(m))
 
-    lead_c = sorted(finals, key=lambda x: (-(30 - 6 * LEVEL_ORDER.get(x[0].get("level"), 9) - 4 * (today - x[2]).days + (15 if pic(team_players(x[1], x[1]["winner"])) else 0))))
+    finals = [x for x in finals if pic(team_players(x[1], x[1]["winner"]))]   # sem foto nada sai
+    lead_c = sorted(finals, key=lambda x: (-(30 - 6 * LEVEL_ORDER.get(x[0].get("level"), 9) - 4 * (today - x[2]).days)))
     lead = ""
     more_rows = ""
     if lead_c:
@@ -2816,7 +2819,7 @@ def page_index_v2(db):
         sx = seasonal_card.padel(db.ranks, has_photo, ppath)
     except Exception as e_:
         print(f"Cartão de época (padel): {type(e_).__name__}: {e_}"); sx = ""
-    body = f"<style>{pu.CSS}</style>" + __import__("pwa").your_players("padel") + sx + home_ui.page(lead, side, rest)
+    body = f"<style>{pu.CSS}</style>" + __import__("pwa").your_players("padel") + (f'<div class="hm">{sx}</div>' if sx else "") + home_ui.page(lead, side, rest)
     return shell("Beyond Padel · Premier Padel and FIP Tour results, draws and rankings", body, "/padel/index.html", tab="index")
 
 
