@@ -200,14 +200,14 @@ def short_event(e):
 BG, MID, ACC, CREAM, SOFT = (6, 24, 19), (14, 58, 45), (217, 242, 61), (247, 242, 230), (150, 178, 165)
 
 
-def _canvas():
+def _canvas(year="2026"):
     img = Image.new("RGBA", (W, H), BG + (255,))
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     g = ImageDraw.Draw(glow)
     g.ellipse([-300, -420, 820, 520], fill=(40, 120, 80, 150))
     g.ellipse([520, 760, 1500, 1700], fill=(217, 242, 61, 60))
     img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(140)))
-    big = mc._squeeze("2026", "black", 560, (247, 242, 230, 16), sx=0.8)          # "2026" gigante em fundo
+    big = mc._squeeze(year, "black", 560, (247, 242, 230, 16), sx=0.8)          # "2026" gigante em fundo
     img.alpha_composite(big, (W - big.width + 60, 250))
     import random
     rnd = random.Random(7)
