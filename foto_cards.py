@@ -404,7 +404,7 @@ def fundo(e, sport, fotos, tag, h=H, corte=None, larga=False):
     if e != "A":
         for f in fotos:
             if _rbcp(f):                                               # sem análise da foto: só onde o corte ao centro chega
-                if e == "C" or len(fotos) > 1 or corte[0] < 1000 or corte[1] < 0.5:
+                if e == "C" or len(fotos) > 1 or corte[0] - corte[1] * 540 < 700:
                     raise Fora("foto do Red Bull Content Pool, sem enquadramento automático")
             elif not foco(f):
                 raise Fora("não encontrei a cara na foto")
@@ -528,6 +528,58 @@ def resultado(e, sport, fotos, tag, win, los, sets, credit, nota="", rw="", rl="
     for p in reversed(nl):
         t.t(MX, y - 4, p, "bold", 32, ACC)
         y -= 38
+    return t.fim(credit)
+
+
+def campeao(e, sport, fotos, tag, palavra, win, los, sets, credit, nota="", rl="", h=H):
+    """A palavra manda ("Champion", "Champions", "First title"); por baixo, quem ganhou, a quem e o resultado."""
+    sets, nota = sets[:5], (nota or "").strip().rstrip(".")
+    n = max(1, len(sets))
+    if e in "AB":
+        z, passo, st = {4: (128, 116, 112), 5: (112, 112, 98)}.get(n, (150, 124, 136))
+        t = fundo(e, sport, fotos, tag, h, (540, 930) if e == "A" else (965, 0.42))
+        base = 1262 - passo - z * 0.73 - 58
+        if e == "A":
+            t.t(MX - 8, base, palavra, "black", _nz(t.d, palavra, 260, W - 2 * MX + 12), ACC, tr=-0.055)
+        else:
+            t.t(W - 46, base, palavra, "black", _nz(t.d, palavra, 260, 770), ACC, "r", -0.055)
+        larg = W - MX - 60 - n * st
+        for j, nm in enumerate((win, los)):
+            y = 1262 - passo + j * passo
+            for i, s in enumerate(sets):
+                v, o_ = (s[0], s[1]) if j == 0 else (s[1], s[0])
+                _digitos(t, W - 46 - (n - 1 - i) * st - z * 0.31, y, v, z, CREAM if v > o_ else t.off)
+            if j == 0:
+                txt = " / ".join(nm)
+                zn = _nz(t.d, txt, 76, larg, TR, 30)
+                if zn < 44 and len(nm) == 2:                           # par com nomes longos: duas linhas
+                    zn = min(50, *[_nz(t.d, p, 50, larg, TR, 26) for p in nm])
+                    t.t(MX - 2, y - zn * 0.98, nm[0], "black", zn, tr=TR)
+                    txt = nm[1]
+                t.t(MX - 2, y, txt, "black", zn, tr=TR, maxw=larg, mn=26)
+            else:
+                t.t(MX, y - (42 if nota else 0), "beat " + " / ".join(nm) + (f", {rl}" if rl and len(nm) == 1 else ""), "bold", 34, t.soft, maxw=larg, mn=20)
+                if nota:
+                    t.t(MX, y, nota, "bold", 30, ACC, maxw=larg, mn=20)
+        return t.fim(credit)
+    t = fundo(e, sport, fotos, tag, h)
+    z, passo = {3: (222, 200), 4: (186, 168), 5: (158, 143)}.get(n, (280, 250))
+    cw, y0 = z * 0.68, 1240 - (n - 1) * passo
+    for i, s in enumerate(sets):
+        for j in (0, 1):
+            v, o_ = (s[0], s[1]) if j == 0 else (s[1], s[0])
+            _digitos(t, 50 + cw * (0.5 + j) + 6 * j, y0 + i * passo, v, z, CREAM if v > o_ else t.off)
+    y = y0 - z * 0.73 - 40
+    if nota:
+        t.t(MX, y, nota, "bold", 32, ACC, maxw=470, mn=22)
+        y -= 44
+    t.t(MX, y, "beat " + " / ".join(los) + (f", {rl}" if rl and len(los) == 1 else ""), "bold", 34, t.soft, maxw=470, mn=22)
+    y -= 54
+    zn = min(80, *[_nz(t.d, p, 80, 480, TR, 30) for p in win])
+    for p in reversed(win):
+        t.t(MX - 2, y, p, "black", zn, tr=TR)
+        y -= zn * 0.96
+    t.t(MX - 6, y - 14, palavra, "black", _nz(t.d, palavra, 190, 545), ACC, tr=-0.055)
     return t.fim(credit)
 
 
@@ -928,7 +980,8 @@ def result_b(e, d_):
     if "CHAMPION" in k or "TITLE" in k:
         t = "First title" if "FIRST" in k else "Champion" if len(d_["winners"]) == 1 else "Champions"
         ln = (d_.get("line") or "").strip().rstrip(".")
-        return _res(e, d_, t + (", " + ln[:1].lower() + ln[1:] if ln and len(ln) <= 22 and not ln.startswith(("No.", "At")) else ""))
+        return campeao(e, d_.get("sport", "tennis"), [d_["photo"]], _etiqueta(dict(d_, round="")), t, _linhas_nome(d_["winners"]), _linhas_nome(d_["losers"]), [tuple(x) for x in d_["sets"]],
+                       d_.get("credit"), ln if len(ln) <= 26 else "", _rk(d_["losers"]))
     return _res(e, d_, d_.get("line"))
 
 
@@ -998,7 +1051,7 @@ def padel_champions(e, d):
     sets = lambda f: [(_num(a), _num(b)) for a, b in f["sets"]]
     tag, cr = ", ".join(x for x in (_onde(d.get("level"), d.get("tournament")), "finals" if len(fins) == 2 else "final") if x), _credito([p.get("credit") for p in ph])
     if len(fins) == 1:
-        return resultado(e, "padel", [ph[0]["path"]], tag, par(fins[0]["winners"]), par(fins[0]["losers"]), sets(fins[0]), cr, "Champions")
+        return campeao(e, "padel", [ph[0]["path"]], tag, "Champions", par(fins[0]["winners"]), par(fins[0]["losers"]), sets(fins[0]), cr)
     return resultados(e, "padel", [p["path"] for p in ph], tag, "Champions", [(" / ".join(par(f["winners"])), "beat " + " / ".join(par(f["losers"])), sets(f)) for f in fins], cr)
 
 
@@ -1254,7 +1307,11 @@ def st_champion(e, sp, c):
     f = lambda n: [p.strip() for p in n.split("/")] if "/" in n else [_apelido(n)]
     rk = lambda k: f"No. {c[k]}" if c.get(k) and "/" not in c["name"] else ""
     up = "UPSET" in t
-    nota = "Upset" + (f", {rk('rank')}" if rk("rank") else "") if up else ("Champions" if "/" in c["name"] and t == "CHAMPION" else _bonito(t).capitalize())
+    if not up:
+        im = campeao(e, sp, [c["photo"]], _etiqueta({"level": c.get("level"), "tournament": c.get("tournament")}), "Champions" if "/" in c["name"] and t == "CHAMPION" else _bonito(t).capitalize(),
+                     f(c["name"]), f(c.get("opp") or ""), [tuple(x) for x in c["sets"]], c.get("credit"), "", rk("opp_rank"), SH)
+        return im, _tag(c.get("handle"), e)
+    nota = "Upset" + (f", {rk('rank')}" if rk("rank") else "")
     im = resultado(e, sp, [c["photo"]], _etiqueta({"level": c.get("level"), "tournament": c.get("tournament"), "round": c.get("round") or ""}), f(c["name"]), f(c.get("opp") or ""),
                    [tuple(x) for x in c["sets"]], c.get("credit"), nota, rl=rk("opp_rank"), h=SH)
     return im, _tag(c.get("handle"), e)
