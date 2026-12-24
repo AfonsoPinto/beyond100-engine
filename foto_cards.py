@@ -5,7 +5,7 @@
 Regras: nada fica atrás do jogador; saem à vez, sem repetir o mesmo em dois posts seguidos (proximo()).
 Cada cartão é gravado em A e, ao lado, em B e C (<nome>.LB.jpg, <nome>.LC.jpg) quando a foto serve; o publisher escolhe na hora.
 Enquadramento: só se procura ONDE está a cara (nunca quem é). Fotos do Red Bull Content Pool nunca são analisadas: corte ao centro.
-LAYOUT=antigo volta aos desenhos anteriores; se um desenho novo falhar, usa-se o antigo (ver liga())."""
+Entram em vigor a 01/01/2027 (ESTREIA). LAYOUT=antigo volta aos desenhos anteriores; se um desenho novo falhar, usa-se o antigo (ver liga())."""
 import functools
 import json
 import os
@@ -31,8 +31,17 @@ class Fora(Exception):
     """A foto não serve para este layout (o cartão sai nos outros)."""
 
 
+ESTREIA = "2027-01-01"                                                 # Afonso, 24/12/2026: só entra em vigor no primeiro dia do ano (hora de Lisboa)
+
+
 def ativo():
-    return (os.environ.get("LAYOUT") or "foto").strip().lower() != "antigo"
+    """LAYOUT=antigo volta atrás; LAYOUT=novo liga já (testes); sem nada, liga sozinho no dia da estreia."""
+    v = (os.environ.get("LAYOUT") or "").strip().lower()
+    if v in ("antigo", "novo"):
+        return v == "novo"
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("Europe/Lisbon")).date().isoformat() >= ESTREIA
 
 
 def liga(novo):
@@ -1571,7 +1580,7 @@ def sets_abaixo(sets):
 
 def corrige_reviravolta(t, sets):
     """'Down a set, still won it' num jogo em que perdia por dois sets passa a 'Two sets down, still won it'."""
-    if not t or sets_abaixo(sets) < 2:
+    if not ativo() or not t or sets_abaixo(sets) < 2:
         return t
     t = re.sub(r"\b(down (?:a|one) set|(?:a|one) set down)\b", lambda m: "Two sets down" if m.group(0)[0].isupper() else "two sets down", t, flags=re.I)
     return t.replace("wins in three", "wins in five")

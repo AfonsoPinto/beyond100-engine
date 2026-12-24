@@ -979,10 +979,11 @@ def make_weekly(q, matches, rk):
     sub = sub.rsplit(" · ", 1)[0]                                    # sem 'men'/'women': o cartão tem as duas colunas
     fn = f"padel-{pid}.jpg"
     _phs = _ph([r for _, rs in cols for r in rs[:5] if r.get("id")], photo_uses(q))      # 24/12/2026: foto de um dos jogadores da lista
-    if not _phs:                                                     # regra de 14/12/2026: nada sai sem foto do jogador
+    import foto_cards
+    if not _phs and foto_cards.ativo():                              # regra de 14/12/2026: nada sai sem foto do jogador
         print(f"Padel {pid}: sem foto de nenhum jogador da lista, não sai.")
         return 0
-    cards.list2_card({"title": title, "subtitle": sub, "cols": cols, "note": note, "photo": _phs[0], "date": f"{now.day} {now:%b %Y}"}, os.path.join(POSTS_DIR, fn))
+    cards.list2_card({"title": title, "subtitle": sub, "cols": cols, "note": note, "photo": _phs[0] if _phs else None, "date": f"{now.day} {now:%b %Y}"}, os.path.join(POSTS_DIR, fn))
     q["queue"].append({"id": pid, "kind": "weekly", "score": 0, "created": time.time(), "image": fn, "sent": False,
                        "facts": {"feature": kind, "rows": facts}})
     _t, _f = _tags_padel(q["queue"][-1])                             # 21/12/2026: procurar já os perfis em falta (pesquisa de hora a hora)

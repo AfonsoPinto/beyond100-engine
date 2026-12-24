@@ -2724,7 +2724,7 @@ def maybe_post(m, out_dir, force=False):
     os.makedirs(pdir, exist_ok=True)
     _facts = dict(slim(m), reasons=why)
     import foto_cards
-    if foto_cards.sets_abaixo(sets) >= 2:
+    if foto_cards.ativo() and foto_cards.sets_abaixo(sets) >= 2:
         _facts["comeback_from"] = "two sets down"
     _facts.update(_past_context(m, w))
     d["style"] = _env("RESULT_STYLE", "C")   # 9/11/2026: um só modelo para resultados (C = moderno, placar em vidro); títulos: campeão; surpresa gigante: o seu
