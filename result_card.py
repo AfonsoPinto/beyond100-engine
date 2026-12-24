@@ -1583,7 +1583,7 @@ def _home_v2(results, singles, tx, tr, hl):
     rlab = lambda r: tr["rounds"].get((r.get("round") or "").lower(), r.get("round") or "")
     cands = []
     for r in singles:
-        if r.get("winner") not in (1, 2) or age(r) > 3:
+        if r.get("winner") not in (1, 2) or age(r) > 45:
             continue
         W, L = r["p%d" % r["winner"]], r["p%d" % (3 - r["winner"])]
         tag = webapp.classify(r)[3]
@@ -1592,11 +1592,11 @@ def _home_v2(results, singles, tx, tr, hl):
             pts = 100 - 8 * _tier_rank(tag)
         elif rk(W) and rk(L) and rk(W) - rk(L) >= 150 and full(r):
             pts = 40 + min((rk(W) - rk(L)) / 20, 30)
-        if pts is None:
+        if pts is None or not big(W["name"]):                    # sem foto do jogador nada sai (Afonso)
             continue
-        pts += (25 if big(W["name"]) else 0) - 6 * age(r)
+        pts -= 6 * age(r)
         cands.append((pts, r))
-    cands.sort(key=lambda c: -c[0])
+    cands.sort(key=lambda c: (age(c[1]) > 3, -c[0]))          # primeiro os últimos 3 dias; sem nenhum com foto, o melhor mais antigo
     best = cands[0] if cands else None
     lead = ""
     more_rows = ""
@@ -1639,7 +1639,7 @@ def _home_v2(results, singles, tx, tr, hl):
             continue
         g, _, _, tag = webapp.classify(r)
         key = (webapp.base_tournament(r.get("tournament", "")), g)
-        if key in seen:
+        if key in seen or not big(r["p%d" % r["winner"]]["name"]):
             continue
         seen.add(key)
         W, L = r["p%d" % r["winner"]], r["p%d" % (3 - r["winner"])]
@@ -1689,7 +1689,7 @@ def _home_v2(results, singles, tx, tr, hl):
         sx = seasonal_card.tennis(results)
     except Exception as e_:
         print(f"Cartão de época: {type(e_).__name__}: {e_}"); sx = ""
-    return f"<style>{pu.CSS}</style>" + __import__("pwa").your_players("tennis") + sx + home_ui.page(lead, side, rest)
+    return f"<style>{pu.CSS}</style>" + __import__("pwa").your_players("tennis") + (f'<div class="hm">{sx}</div>' if sx else "") + home_ui.page(lead, side, rest)
 
 
 def _core_pages(results, singles, tx, tr, lang, linkable):
