@@ -159,7 +159,8 @@ def _final_text(facts, w, tag):
     head = f"{lead}{_flag_emoji(win.get('country'))}{_name(win)}{_rk(win)} beats {_flag_emoji(los.get('country'))}{_name(los)}{_rk(los)} {score} {where}".strip()
     extra = []
     if "comeback" in why:
-        extra.append("Came back from a set down.")
+        import foto_cards
+        extra.append(foto_cards.corrige_reviravolta("Came back from a set down.", list(zip(g[w - 1], g[2 - w]))))
     age = facts.get("winner_age")
     if isinstance(age, int) and age <= 20:
         extra.append(f"At just {age}.")

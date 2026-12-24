@@ -19,6 +19,17 @@ THEMES = {
 CREAM, VOLT = pc.CREAM, pc.VOLT
 
 
+def _layout(novo):
+    """24/12/2026: três layouts à vez (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
+    def deco(antigo):
+        def f(*a, **k):
+            import foto_cards
+            return foto_cards.liga(novo)(antigo)(*a, **k)
+        f.__name__, f.__doc__ = antigo.__name__, antigo.__doc__
+        return f
+    return deco
+
+
 def _fill(fp, size, centering=(0.5, 0.25)):
     from PIL import ImageOps
     with Image.open(fp) as im:
@@ -33,6 +44,7 @@ def _shade(img, y0, y1, a0, a1, col):
     return Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
 
 
+@_layout("feature")
 def feature_card(d, out, theme="tennis"):
     T = THEMES[theme]
     img = Image.new("RGB", (W, H))

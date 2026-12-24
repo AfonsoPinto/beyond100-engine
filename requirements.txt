@@ -4,3 +4,4 @@ beautifulsoup4
 google-auth
 numpy
 cairocffi
+opencv-python-headless>=4.8

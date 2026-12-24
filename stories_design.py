@@ -14,6 +14,17 @@ SITE = {"tennis": "beyond100tennis.com", "padel": "beyond100tennis.com/padel"}
 _SPORT = "tennis"
 
 
+def _layout(novo):
+    """24/12/2026: três layouts à vez (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
+    def deco(antigo):
+        def f(*a, **k):
+            import foto_cards
+            return foto_cards.liga(novo)(antigo)(*a, **k)
+        f.__name__, f.__doc__ = antigo.__name__, antigo.__doc__
+        return f
+    return deco
+
+
 def use(sport):
     """Muda as cores e a marca (ténis: verde; padel: azul), como nos posts."""
     global P, BG, MID, ACC, CREAM, SOFT, _SPORT
@@ -101,6 +112,7 @@ def _tag(handle, x, y):
 
 
 # ------------------------------------------------------------------ campeão
+@_layout("st_champion")
 def champion(c):
     """c = {name, rank, handle, photo, credit, level, tournament, date, opp, opp_rank, sets:[(a,b)]}"""
     img = Image.new("RGBA", (W, H), BG + (255,))
@@ -129,6 +141,7 @@ def champion(c):
 
 
 # ------------------------------------------------------------------ resultados do dia
+@_layout("st_results")
 def results(day_label, rows):
     """rows = [{name, rank, handle, photo, credit, opp, opp_rank, sets, label (nível · torneio), round}], o 1.º é o destaque."""
     hero, rest = rows[0], rows[1:4]
@@ -170,6 +183,7 @@ def results(day_label, rows):
 
 
 # ------------------------------------------------------------------ jogos a seguir hoje
+@_layout("st_watch")
 def watch(day_label, matches):
     """matches = [{time ('16:30'), label (torneio · ronda), a:{name, rank, handle, photo, credit}, b:{...}}] (máx. 3)."""
     img = _court_lines(_grad_bg()).convert("RGB")
@@ -212,6 +226,7 @@ def watch(day_label, matches):
 
 
 # ------------------------------------------------------------------ Players (16/12/2026)
+@_layout("st_spotlight")
 def spotlight(c):
     """Story "Player spotlight" (v3, estilo cartaz): foto a toda a altura, série numerada, apelido gigante em contorno,
     números em linha e botão para seguir.  c = {name, n, rank, tour, handle, photo, credit, country, record:(w,l), last:{sets, tournament}}"""

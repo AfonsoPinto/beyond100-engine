@@ -9,6 +9,7 @@ import time
 
 from PIL import Image, ImageDraw
 
+from modern_cards import _layout
 import photo_cards as pc
 import webapp
 
@@ -659,6 +660,7 @@ def _motif(d, kind, cx, cy, r, col):
         d.ellipse([cx - 10, cy - 10, cx + 10, cy + 10], fill=col)
 
 
+@_layout("recordes")
 def records_card(data, month_label, out, month=None):
     """Grelha 2x3 de "fichas": cada categoria com o número em grande e o líder de homens e de mulheres."""
     rec, cats, _ = data

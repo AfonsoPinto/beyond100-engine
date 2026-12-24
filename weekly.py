@@ -327,7 +327,10 @@ def run(out_dir="out", force=False):
     if wd["stats"]["matches"] < 8:                       # semana vazia: não vale a pena publicar
         print(f"Carrossel semanal: só {wd['stats']['matches']} jogos esta semana, salto.")
         return None
-    slides = build_slides(wd)
+    import foto_cards
+    from layouts import irmao
+    tres = foto_cards.carrossel(foto_cards.semana, wd)                  # 24/12/2026: os três layouts; o publisher escolhe na hora
+    slides = tres.get("A") or build_slides(wd)
     os.makedirs(os.path.join(out_dir, "weekly"), exist_ok=True)
     os.makedirs("posts", exist_ok=True)
     names = []
@@ -336,6 +339,9 @@ def run(out_dir="out", force=False):
         im.convert("RGB").save(os.path.join("posts", name), quality=92)
         im.save(os.path.join(out_dir, "weekly", f"slide{i}.png"))
         names.append(name)
+        for e in "BC":
+            if e in tres:
+                tres[e][i - 1].convert("RGB").save(os.path.join("posts", irmao(name, e)), quality=92)
     cap = make_caption("weekly", facts(wd))
     with open(os.path.join(out_dir, "weekly", "caption.txt"), "w", encoding="utf-8") as f:
         f.write(cap)

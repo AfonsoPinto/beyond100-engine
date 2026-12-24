@@ -18,6 +18,8 @@ import time
 
 from PIL import Image
 
+import layouts
+
 POSTS_FILE = "posts.json"
 POSTS_DIR = "posts"
 CAROUSELS_FILE = "carousels.json"
@@ -70,6 +72,10 @@ def prepare(out_dir="out"):
                 if os.path.exists(vp):
                     Image.open(vp).convert("RGB").save(os.path.join(POSTS_DIR, f"{stem}-{k.lower()}.jpg"), quality=92)
                     vs[k] = f"{stem}-{k.lower()}.jpg"
+            for k in "BC":                                   # 24/12/2026: os três layouts do mesmo cartão
+                vp = layouts.irmao(png, k)
+                if os.path.exists(vp):
+                    Image.open(vp).convert("RGB").save(os.path.join(POSTS_DIR, layouts.irmao(stem + ".jpg", k)), quality=92)
             if len(vs) > 1:
                 e["variants"] = vs
             n += 1
@@ -307,7 +313,15 @@ def _send_carousels():
         return False
     import requests
     for c in pending:
-        urls = [f"{SITE_URL}/posts/{n}" for n in c["images"]]
+        try:
+            _feitos = [e for es in _load().values() for e in es] + queue
+        except Exception:
+            _feitos = queue
+        lay, _ = layouts.proximo(POSTS_DIR, c["images"][0], layouts.usados(_feitos, lambda x: x.get("sent_at") or ""))
+        imgs = [layouts.irmao(n, lay) for n in c["images"]] if lay else c["images"]
+        if not all(os.path.exists(os.path.join(POSTS_DIR, n)) for n in imgs):
+            lay, imgs = None, c["images"]
+        urls = [f"{SITE_URL}/posts/{n}" for n in imgs]
         if not all(_image_ready(u_, 60) for u_ in urls):
             continue
         body = {"id": c["id"], "caption": c["caption"][:2200], "image_urls": urls}
@@ -328,6 +342,8 @@ def _send_carousels():
             print(f"Carrossel {c['id']}: falhou ({type(ex).__name__}), tenta de novo mais tarde.")
             continue
         c["sent"], c["sent_at"] = True, time.strftime("%Y-%m-%d %H:%M", time.gmtime())
+        if lay:
+            c["layout"] = lay
         with open(CAROUSELS_FILE, "w", encoding="utf-8") as f:
             json.dump(queue, f, ensure_ascii=False, indent=2)
         print(f"Carrossel {c['id']}: enviado.")
@@ -603,7 +619,10 @@ def send():
     def send_one(d, e):
         if _sem_tag(e):
             return False
-        style, img = pick(e) if e.get("variants") else (None, e["image"])
+        lay, img = layouts.proximo(POSTS_DIR, e["image"], layouts.usados([x for x, _ in sent] + _cq, lambda x: x.get("sent_at") or ""))
+        style = None
+        if not lay and e.get("variants"):
+            style, img = pick(e)
         url = f"{SITE_URL}/posts/{img}"
         if not _image_ready(url):               # fica na fila e tenta na próxima execução
             return False
@@ -665,6 +684,8 @@ def send():
             return False
         e["sent"] = True
         e["sent_at"] = time.strftime("%Y-%m-%d %H:%M", time.gmtime())
+        if lay:
+            e["layout"], e["sent_image"] = lay, img
         if style:
             e["style"], e["sent_image"] = style, img
             print(f"Post {e.get('id')}: modelo {style} (últimos: {', '.join(recent_styles) or '-'}).")

@@ -1895,7 +1895,8 @@ def match_page_v2(r, results, tr, tx):
     out = [s1]
     nset = min(len(g[0]), len(g[1]))
     if nset >= 2 and g[w - 1][0] < g[lz - 1][0]:
-        out.append(f"{esc(W['name'].split()[0])} came back from a set down.")
+        import foto_cards
+        out.append(foto_cards.corrige_reviravolta(f"{esc(W['name'].split()[0])} came back from a set down.", list(zip(g[w - 1], g[lz - 1]))))
     elif nset == 2:
         out.append("It was a straight-sets win.")
     ntb = sum(1 for k in range(nset) if {g[0][k], g[1][k]} == {6, 7})
