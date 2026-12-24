@@ -2676,6 +2676,22 @@ def _ordn(n):
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
+def _home_nums(db, today, week, live):
+    """Os dois primeiros números da home. Na pausa (sem jogos nem torneios) contam os dias para o regresso, em vez de "0" e "0"."""
+    if not week and not live:
+        nxt = sorted((str(t.get("start_date"))[:10], t.get("level") or "") for t in db.tours.values() if str(t.get("start_date") or "")[:10] > today.isoformat())
+        days = lambda d: (dt.date.fromisoformat(d) - today).days
+        out = []
+        if nxt:
+            out.append((days(nxt[0][0]), "days to next tournament", "/padel/tournaments.html"))
+        premier = next((d for d, lv in nxt if lv in ("finals", "major", "p1", "p2")), None)
+        if premier:
+            out.append((days(premier), "days to Premier Padel", "/padel/tournaments.html"))
+        if out:
+            return out
+    return [(len(week), "matches in 7 days", "/padel/results.html"), (len(live), "tournaments live", "/padel/tournaments.html")]
+
+
 # ---------------------------------------------------------------- página inicial, versão 2 (13/11/2026, igual ao ténis)
 def page_index_v2(db):
     import home_ui
@@ -2725,8 +2741,7 @@ def page_index_v2(db):
             + home_ui.intro("Every player.", "Every draw.", "Premier Padel and the CUPRA FIP Tour: results, draws and rankings.",
                             [("Follow @beyond100.padel", "https://www.instagram.com/beyond100.padel/", True), ("Rankings", "/padel/rankings.html", False)])
             + (f'<div class="hm-more"><div class="pv-lab">More champions</div>{more_rows}</div>' if more_rows else "")
-            + home_ui.nums([(len(week), "matches in 7 days", "/padel/results.html"), (len(live), "tournaments live", "/padel/tournaments.html"),
-                            (f"{len(db.pinfo):,}".replace(",", " "), "players", "/padel/players.html")]))
+            + home_ui.nums(_home_nums(db, today, week, live) + [(f"{len(db.pinfo):,}".replace(",", " "), "players", "/padel/players.html")]))
     if not lead:
         lead, side = side, ""
 

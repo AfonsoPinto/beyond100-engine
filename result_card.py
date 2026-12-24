@@ -1583,7 +1583,7 @@ def _home_v2(results, singles, tx, tr, hl):
     rlab = lambda r: tr["rounds"].get((r.get("round") or "").lower(), r.get("round") or "")
     cands = []
     for r in singles:
-        if r.get("winner") not in (1, 2) or age(r) > 3:
+        if r.get("winner") not in (1, 2) or age(r) > (7 if is_final(r) else 3):   # finais valem até 7 dias
             continue
         W, L = r["p%d" % r["winner"]], r["p%d" % (3 - r["winner"])]
         tag = webapp.classify(r)[3]
@@ -1597,10 +1597,10 @@ def _home_v2(results, singles, tx, tr, hl):
         pts += (25 if big(W["name"]) else 0) - 6 * age(r)
         cands.append((pts, r))
     cands.sort(key=lambda c: -c[0])
-    best = cands[0] if cands else None
+    best = next((c for c in cands if big(c[1]["p%d" % c[1]["winner"]]["name"])), None)   # destaque só com foto (nunca iniciais gigantes)
     lead = ""
     more_rows = ""
-    for _, r in cands[1:4]:
+    for _, r in [c for c in cands if c is not best][:3]:
         W, L = r["p%d" % r["winner"]], r["p%d" % (3 - r["winner"])]
         T = webapp.base_tournament(r.get("tournament", ""))
         what = f"wins {T}" if is_final(r) else f"(No. {rk(W)}) beats No. {rk(L)} {_surname(L['name'])}"
