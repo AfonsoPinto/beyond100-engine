@@ -71,6 +71,21 @@ def handle(name, sport):
     return h if re.fullmatch(r"@[A-Za-z0-9._]{1,30}", h or "") else None
 
 
+def fanpages(usernames, sport):
+    """24/12/2026 (Afonso): contas de fãs que nos repostaram, a marcar nos posts em que o atleta é marcado
+    (autorizadas/fanpages.json: {"tennis": {"@atleta": ["@fanpage"]}}). Devolve as contas, sem @ e sem repetir."""
+    m = {k.lstrip("@").lower(): v for k, v in (_load("fanpages.json", {}).get(sport) or {}).items()}
+    tem = {(u or "").lstrip("@").lower() for u in usernames or []}
+    out = []
+    for u in usernames or []:
+        for f in m.get((u or "").lstrip("@").lower()) or []:
+            f = (f or "").lstrip("@")
+            if re.fullmatch(r"[A-Za-z0-9._]{1,30}", f) and f.lower() not in tem:
+                tem.add(f.lower())
+                out.append(f)
+    return out
+
+
 def collaborators(usernames, sport):
     """15/12/2026: das contas marcadas num post, as que nos autorizaram (jogadores em lista.json e torneios em
     torneios_autorizados.json) — vão como colaboradores do post."""
