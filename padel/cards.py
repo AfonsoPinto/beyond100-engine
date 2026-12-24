@@ -16,7 +16,7 @@ font, fit, SERIF_B, SERIF_I, SANS_B = pc.font, pc.fit, pc.SERIF_B, pc.SERIF_I, p
 
 
 def _layout(novo):
-    """24/12/2026: layout "foto inteira" (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
+    """24/12/2026: três layouts à vez (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
     def deco(antigo):
         def f(*a, **k):
             import foto_cards
@@ -162,7 +162,7 @@ def result_card(d, out_path):
                                     "sets": [(int(str(a).split("(")[0] or 0), int(str(b).split("(")[0] or 0)) for a, b in d["sets"]],
                                     "photo": d["photo"]["path"], "credit": d["photo"].get("credit"), "line": d.get("line") or ""}
         out = fn_(dd, out_path)
-        if fn_ is modern_cards.card_c and d.get("variants") is not None:   # 12/11/2026: resultados normais também nos modelos A e B (rotação)
+        if fn_ is modern_cards.card_c and d.get("variants") is not None and not __import__("foto_cards").ativo():   # 12/11/2026: resultados normais também nos modelos A e B (rotação)
             base, ext = os.path.splitext(out_path)
             for k, f2 in (("A", modern_cards.card_a), ("B", modern_cards.card_b)):
                 try:
@@ -288,6 +288,7 @@ def list_card(d, out_path):
     return out_path
 
 
+@_layout("lista_padel")
 def list2_card(d, out_path):
     """Lista semanal com homens e mulheres no mesmo cartão (como o Power Ranking do ténis).
     d = {title, subtitle, cols: [(label, rows)], note}; rows = [{rank, name, sub, value}] (até 6 por coluna)."""
@@ -395,6 +396,7 @@ def champions_card(d, out_path):
     return out_path
 
 
+@_layout("nacoes")
 def nations_card(d, out_path):
     """Final por seleções (Mundial da FIP), 9/11/2026: o campeão é o país, não um par. Foto de um jogador do país campeão em cima,
     o país em grande e, por categoria, o resultado da eliminatória e os jogos (rubbers).
@@ -444,6 +446,7 @@ def nations_card(d, out_path):
     return out_path
 
 
+@_layout("antevisao_torneio")
 def tour_preview_card(d, out_path):
     """Antevisão de um torneio na véspera. Em cima: foto REAL e livre da cidade-sede (alusão ao torneio) e, em destaque, as fotos
     licenciadas de cabeças de série (com o nome de quem lá está). Em baixo: os 4 primeiros pares de cada categoria e os campeões em título.

@@ -19,6 +19,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import layouts
 from padel import cards  # noqa: E402
 from padel.fetch import load_matches, load  # noqa: E402
 
@@ -421,6 +422,9 @@ def make():
             src = os.path.join(POSTS_DIR, e["image"])
             if not e.get("sent") and os.path.exists(src):
                 shutil.copy(src, site_posts)
+                for _e in "BC":                                       # os outros layouts do mesmo cartão
+                    if os.path.exists(layouts.irmao(src, _e)):
+                        shutil.copy(layouts.irmao(src, _e), site_posts)
     print(f"Padel: {made} posts novos na fila.")
 
 
@@ -793,7 +797,7 @@ def make_new_pairs(q, tours, matches, rk):
             lines.append({"left": str(seed) if seed else "·", "name": " / ".join(_sn(x, short) for x in v), "sub": prev, "right": "NEW PAIR",
                           "hot": True})
         fn = f"padel-np-{tid}.jpg"
-        feature_card.feature_card({"tags": ["NEW PAIR ALERT", level_tag(t)], "title": short_name(t),
+        feature_card.feature_card({"tags": ["NEW PAIR ALERT", level_tag(t)], "title": short_name(t), "num": "New",
                                    "subtitle": "First tournament together", "place": place, "photos": photos, "rows": lines,
                                    "foot": "Pairs playing together for the first time in our records."}, os.path.join(POSTS_DIR, fn), theme="padel")
         facts = {"tournament": t.get("name"), "starts": t.get("start_date"),
@@ -860,7 +864,7 @@ def make_race(q, tours, matches, rk):
     if not photos:                                   # 14/12/2026 (Afonso): nada sai sem foto do jogador (a foto do lugar não chega)
         return 0
     fn = f"padel-{pid}.jpg"
-    feature_card.feature_card({"tags": ["RACE TO THE FINALS", f"{weeks} WEEK{'S' if weeks != 1 else ''} TO GO"], "title": f"Race to {fin.get('location') or 'the Finals'}",
+    feature_card.feature_card({"tags": ["RACE TO THE FINALS", f"{weeks} WEEK{'S' if weeks != 1 else ''} TO GO"], "title": f"Race to {fin.get('location') or 'the Finals'}", "num": "8",
                                "subtitle": "On the bubble · pairs 6 to 10", "place": place, "photos": photos, "cols": cols,
                                "foot": "Official Race ranking. The top 8 pairs play the Finals."}, os.path.join(POSTS_DIR, fn), theme="padel")
     facts = {"finals": fin.get("name"), "finals_start": fin.get("start_date"), "weeks_to_go": weeks,
@@ -974,7 +978,11 @@ def make_weekly(q, matches, rk):
         return 0
     sub = sub.rsplit(" · ", 1)[0]                                    # sem 'men'/'women': o cartão tem as duas colunas
     fn = f"padel-{pid}.jpg"
-    cards.list2_card({"title": title, "subtitle": sub, "cols": cols, "note": note}, os.path.join(POSTS_DIR, fn))
+    _phs = _ph([r for _, rs in cols for r in rs[:5] if r.get("id")], photo_uses(q))      # 24/12/2026: foto de um dos jogadores da lista
+    if not _phs:                                                     # regra de 14/12/2026: nada sai sem foto do jogador
+        print(f"Padel {pid}: sem foto de nenhum jogador da lista, não sai.")
+        return 0
+    cards.list2_card({"title": title, "subtitle": sub, "cols": cols, "note": note, "photo": _phs[0], "date": f"{now.day} {now:%b %Y}"}, os.path.join(POSTS_DIR, fn))
     q["queue"].append({"id": pid, "kind": "weekly", "score": 0, "created": time.time(), "image": fn, "sent": False,
                        "facts": {"feature": kind, "rows": facts}})
     _t, _f = _tags_padel(q["queue"][-1])                             # 21/12/2026: procurar já os perfis em falta (pesquisa de hora a hora)
@@ -994,7 +1002,7 @@ def weekly_rows(kind, cat, matches, rk):
         return rows, "Rising", f"Biggest ranking climbers · {CAT}", "Places gained in this week's official ranking"
     if kind == "road":
         rr = sorted([r for r in rows_r if 51 <= (r.get("ranking") or 0) <= 70], key=lambda r: r["ranking"])[:8]
-        rows = [{"rank": r["ranking"], "name": r["name"], "sub": f'{r.get("nationality", "")} · {(r.get("points") or 0)} pts',
+        rows = [{"id": r.get("id"), "rank": r["ranking"], "name": r["name"], "sub": f'{r.get("nationality", "")} · {(r.get("points") or 0)} pts',
                  "value": (f'▲{r["ranking_diff"]}' if (r.get("ranking_diff") or 0) > 0 else "")} for r in rr]
         return rows, "Road to the Top 50", f"Knocking on the door · {CAT}", "Official ranking, positions 51 to 70"
     cut = (dt.date.today() - dt.timedelta(days=30)).isoformat()
@@ -1199,7 +1207,8 @@ def send():
                 print(f"Padel {e['id']}: espera, falta o perfil de {', '.join(_falta)} (tags_em_falta.json).")
                 continue
         style, imgf = None, e["image"]
-        if e.get("variants"):                                      # 12/11/2026: o modelo que não saiu nos 2 últimos resultados
+        _lay, imgf = layouts.proximo(POSTS_DIR, imgf, layouts.usados(sent, lambda x: x.get("sent_ts", 0)))      # 24/12/2026: três layouts à vez
+        if not _lay and e.get("variants"):                         # 12/11/2026: o modelo que não saiu nos 2 últimos resultados
             recent = [x.get("style") or "C" for x in sorted([x for x in sent if x["kind"] == "result"], key=lambda x: x.get("sent_ts", 0))][-2:]
             style = next((k for k in ("C", "A", "B") if k in e["variants"] and k not in recent), "C")
             imgf = e["variants"].get(style, e["image"])
@@ -1244,6 +1253,8 @@ def send():
             print(f"Padel {e['id']}: falhou ({type(ex).__name__}).")
             break
         e["sent"], e["sent_ts"] = True, time.time()
+        if _lay:
+            e["layout"], e["sent_image"] = _lay, imgf
         if style:
             e["style"], e["sent_image"] = style, imgf
         print(f"Padel {e['id']}: enviado" + (f" (modelo {style})." if style else "."))

@@ -190,6 +190,13 @@ def story_watch(day, rows):
     return sd.watch(_day_label(day), ms)
 
 
+def _layout_story(sport="tennis"):
+    """O layout (A, B ou C) da story acabada de desenhar, para a seguinte não sair igual."""
+    import foto_cards
+    e = foto_cards.ultimo_story(sport)
+    return {"layout": e} if e and foto_cards.ativo() else {}
+
+
 def run_morning(out_dir="out", force=False):
     """Story da manhã com os jogos a seguir hoje (a partir de ORDER_STORY_HOUR UTC; 1 por dia, com 3+ jogos)."""
     now = time.gmtime()
@@ -211,7 +218,7 @@ def run_morning(out_dir="out", force=False):
     img.save(os.path.join("posts", name), quality=92)
     img.save(os.path.join(out_dir, "stories", f"story-{sid}.png"))
     first = min((x.get("t") or "") for _, x, _a, _b in rows)
-    ent = {"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", now), "tags": tags}
+    ent = {"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", now), "tags": tags, **_layout_story()}
     if len(first) >= 16:
         ent["expires"] = first[:16].replace("T", " ")                  # depois do 1.º jogo da lista já não faz sentido
     queue = [s for s in queue if s["id"] != sid] + [ent]
@@ -239,7 +246,8 @@ def run(out_dir="out", force=False):
         name = f"story-{sid}.jpg"
         img.save(os.path.join("posts", name), quality=92)
         img.save(os.path.join(out_dir, "stories", f"story-{sid}.png"))
-        queue.append({"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", now), "tags": tags})
+        queue.append({"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", now), "tags": tags,
+                      **_layout_story()})
         made.append(name)
 
     _hasph = lambda r: bool(photo_of(r["p%d" % r["winner"]]["name"])[0])    # 14/12/2026 (Afonso): nada sai sem foto do jogador

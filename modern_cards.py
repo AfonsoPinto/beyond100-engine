@@ -20,7 +20,7 @@ PALETTE = {"tennis": {"bg": (8, 34, 26), "mid": (14, 58, 45), "acc": (217, 242, 
 
 
 def _layout(novo):
-    """24/12/2026: layout "foto inteira" (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
+    """24/12/2026: três layouts à vez (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
     def deco(antigo):
         def f(*a, **k):
             import foto_cards
@@ -367,7 +367,7 @@ def _card_list_single(d_, s, P, out):
     return out
 
 
-@_layout("lista")
+@_layout("lista_tenis")
 def card_list(d_, out):
     """Lista semanal no estilo novo: fundo com a foto do destaque desfocada e escura, título condensado e um painel de vidro
     por secção (destaque com foto + linhas).

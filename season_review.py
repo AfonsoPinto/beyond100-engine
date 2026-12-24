@@ -436,7 +436,8 @@ def nations_card(out):
     return out
 
 
-def numbers_card(out):
+def numbers_tiles():
+    """[(número, o que é, quem)] da época."""
     D = data()
     T, F, P, R = D["titles"], D["first"], D["prize"], D["top20"]
     allf = [(p, lg) for lg in ("atp", "wta") for p in F.get(lg) or [] if p[2]]
@@ -458,6 +459,12 @@ def numbers_card(out):
     for lg in ("atp", "wta"):
         if R.get(lg):
             tiles.append(("No.1", f"{lg.upper()} ranking leader", R[lg][0][1]))
+    return tiles
+
+
+@mc._layout("numeros_ano")
+def numbers_card(out):
+    tiles = numbers_tiles()
     img = _canvas()
     y = _head(img, "2026 IN", "NUMBERS", "The season at a glance")
     gw = (W - 128 - 24) // 2

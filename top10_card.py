@@ -16,7 +16,7 @@ CREAM, VOLT = (247, 242, 230), (217, 242, 61)
 
 
 def _layout(novo):
-    """24/12/2026: layout "foto inteira" (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
+    """24/12/2026: três layouts à vez (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
     def deco(antigo):
         def f(*a, **k):
             import foto_cards

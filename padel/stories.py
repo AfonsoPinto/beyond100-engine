@@ -16,6 +16,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import foto_cards  # noqa: E402
+import stories  # noqa: E402
 from padel import posts  # noqa: E402
 from padel.fetch import load, load_matches, DATA  # noqa: E402
 
@@ -103,7 +105,7 @@ def _add(q, sid, img_tags, extra, sides):
         os.makedirs(site, exist_ok=True)
         shutil.copy(os.path.join(posts.POSTS_DIR, name), site)
     rb = [s["rbcp"] for s in sides if s.get("rbcp")]
-    q.append({"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime()), **extra,
+    q.append({"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime()), **extra, **stories._layout_story("padel"),
               **({"rbcp": rb} if rb else {})})
     print(f"Padel story {sid}: na fila.")
 
@@ -143,6 +145,7 @@ def make(force=False):
         if len(pick) >= 3:
             img = sd.watch(lab(day), rows)
             pos = [(0.2 if i % 2 == 0 else 0.8, (640 + 26 + 84 + 320 * (i // 2)) / 1920) for i in range(len(sides))]
+            pos = foto_cards.pos_watch("padel", len(rows)) or pos
             _add(q, sid, img, {"tags": _tags(sides, pos), "expires": pick[0] and _utc(pick[0]).strftime("%Y-%m-%d %H:%M")}, sides)
         elif up or force:
             print(f"Padel story da manhã: só {len(pick)} jogos, não sai.")
@@ -161,7 +164,7 @@ def make(force=False):
                 continue
             c.update(opp=_pair(L), opp_rank=_best(L, rk), sets=_sets(m), level=posts.level_tag(t), tournament=posts.short_name(t), date=lab(day))
             img = sd.champion(c)
-            _add(q, sid, img, {"tags": _tags([c], [(0.5, 0.36)])}, [c])       # 16/12/2026 (Afonso): só quem ganha
+            _add(q, sid, img, {"tags": _tags([c], [foto_cards.pos_vencedor("padel")])}, [c])       # 16/12/2026 (Afonso): só quem ganha
         # 16/12/2026 (Afonso: destaque "Upsets" também no padel): a maior surpresa do dia, no máx. 1 por dia, como no ténis
         if not any(e["id"].startswith("upset-") and e.get("created", "")[:10] == day for e in q):
             ups, _all = [], load_matches()
@@ -187,7 +190,8 @@ def make(force=False):
                     continue
                 c.update(opp=_pair(L), opp_rank=_best(L, rk), sets=_sets(m), level=posts.level_tag(t), tournament=posts.short_name(t),
                          date=lab(day), title="UPSET")
-                _add(q, sid, sd.champion(c), {"tags": _tags([c], [(0.5, 0.36)])}, [c])
+                img = sd.champion(c)
+                _add(q, sid, img, {"tags": _tags([c], [foto_cards.pos_vencedor("padel")])}, [c])
                 break
         sid = f"results-{day}"
         if sid not in have and len(done) >= 3:

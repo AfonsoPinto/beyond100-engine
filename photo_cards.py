@@ -24,7 +24,7 @@ SANS_B = ["C:/Windows/Fonts/arialbd.ttf", "/System/Library/Fonts/Supplemental/Ar
 
 
 def _layout(novo):
-    """24/12/2026: layout "foto inteira" (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
+    """24/12/2026: três layouts à vez (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
     def deco(antigo):
         def f(*a, **k):
             import foto_cards
@@ -168,8 +168,9 @@ def render_variants(d, out_path):
     """10/11/2026 (Afonso: "os 3 posts de hoje foram iguais, devia alternar"): para resultados normais desenha também os
     modelos A (grafismo de TV) e B (cartaz) ao lado do C. O publisher escolhe, na hora, o que ainda não saiu nos 2 últimos.
     Ficheiros: <out>.A.png e <out>.B.png. Devolve os modelos feitos."""
-    if str(d.get("style") or "").upper() != "C" or not (d.get("winner") or {}).get("photo"):
-        return []
+    import foto_cards
+    if foto_cards.ativo() or str(d.get("style") or "").upper() != "C" or not (d.get("winner") or {}).get("photo"):
+        return []                                                     # 24/12/2026: os três layouts já saem à vez (foto_cards.proximo)
     import modern_cards
     base = os.path.splitext(out_path)[0]
     done = []
@@ -263,6 +264,7 @@ RED_TAG = (196, 52, 40)
 
 
 # ------------------------------------------------------------------ notícia de ranking
+@_layout("subida")
 def render_rank_news(d, out_path):
     """d = {player, country, rank_now, rank_before, system ('ATP'/'WTA'/''), headline, context, photo, credit}"""
     img = _gradient()

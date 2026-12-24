@@ -119,16 +119,29 @@ def _rising_story(rid, rs, now):
     """Story 1080x1920 com a capa do Rising da semana; os três jogadores marcados (só quem subiu)."""
     import tennis_bento, weekly_bento as wb, stories
     from PIL import ImageDraw as _D
-    rng = f"{(now.date() - timedelta(days=6)).strftime('%b %d')} – {now.date().strftime('%b %d')}".replace(" 0", " ")
-    cov, cr = tennis_bento.rising_cover(rs, rng, _photo)
-    d = _D.Draw(cov)
-    wb.tile(d, [60, 930, wb.W - 60, 1230], wb.VOLT)
-    d.text((100, 1080), "Rising this week", font=wb.f("black", 56), fill=wb.GREEN, anchor="ls")
-    d.text((100, 1150), "The full stories are in our latest post", font=wb.f("med", 30), fill=wb.GREEN, anchor="ls")
-    wb.footer(cov, cr)
-    st = Image.new("RGB", (1080, 1920), wb.BG)                  # mesmo fundo da capa, sem faixas
-    st.paste(cov.convert("RGB"), (0, 285))
-    stories._logo(st, 170)
+    import foto_cards
+    import stories_design as sd
+    sd.use("tennis")
+    f_ = lambda x: x.strftime("%-d %b")
+    novo = None
+    if foto_cards.ativo():
+        try:
+            novo = foto_cards._story(lambda e, sp: (foto_cards.rising(e, rs, f"{f_(now.date() - timedelta(days=6))} to {f_(now.date())}", _photo, True) or [None])[0])
+        except Exception as e:
+            print("Rising: story nova falhou, uso a antiga:", type(e).__name__, e)
+    if novo is not None:
+        st = novo
+    else:
+        rng = f"{(now.date() - timedelta(days=6)).strftime('%b %d')} – {now.date().strftime('%b %d')}".replace(" 0", " ")
+        cov, cr = tennis_bento.rising_cover(rs, rng, _photo)
+        d = _D.Draw(cov)
+        wb.tile(d, [60, 930, wb.W - 60, 1230], wb.VOLT)
+        d.text((100, 1080), "Rising this week", font=wb.f("black", 56), fill=wb.GREEN, anchor="ls")
+        d.text((100, 1150), "The full stories are in our latest post", font=wb.f("med", 30), fill=wb.GREEN, anchor="ls")
+        wb.footer(cov, cr)
+        st = Image.new("RGB", (1080, 1920), wb.BG)                  # mesmo fundo da capa, sem faixas
+        st.paste(cov.convert("RGB"), (0, 285))
+        stories._logo(st, 170)
     name = f"story-{rid}.jpg"
     os.makedirs("posts", exist_ok=True)
     st.save(os.path.join("posts", name), quality=92)
@@ -142,7 +155,7 @@ def _rising_story(rid, rs, now):
             tags.append({"username": h, "x": round((60 + i * (cw + 20) + cw / 2) / 1080, 3), "y": round((285 + 520) / 1920, 3)})
     q = weekly._load(stories.STORIES_FILE, [])
     if not any(e["id"] == rid for e in q):
-        q.append({"id": rid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime()), "tags": tags})
+        q.append({"id": rid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime()), "tags": tags, **stories._layout_story()})
         with open(stories.STORIES_FILE, "w", encoding="utf-8") as f:
             json.dump(q[-40:], f, ensure_ascii=False, indent=2)
         print(f"Rising: story {rid} na fila ({len(tags)} marcados).")
@@ -166,8 +179,12 @@ def run(out_dir="out", force=False):
         print(f"Rising this week: só {len(rs)} jogadores com subida e foto licenciada, salto.")
         return None
     import tennis_bento
-    slides = None
-    if tennis_bento.on():
+    import foto_cards
+    from layouts import irmao
+    f_ = lambda x: x.strftime("%-d %b")
+    tres = foto_cards.carrossel(foto_cards.rising, rs, f"{f_(now.date() - timedelta(days=6))} to {f_(now.date())}", _photo)      # 24/12/2026: três layouts
+    slides = tres.get("A")
+    if not slides and tennis_bento.on():
         try:
             import weekly_bento
             rng = f"{(now.date() - timedelta(days=6)).strftime('%b %d')} – {now.date().strftime('%b %d')}".replace(" 0", " ")
@@ -193,6 +210,9 @@ def run(out_dir="out", force=False):
         im.convert("RGB").save(os.path.join("posts", nm), quality=92)
         im.save(os.path.join(out_dir, "rising", f"slide{i}.png"))
         names.append(nm)
+        for e in "BC":
+            if e in tres:
+                tres[e][i - 1].convert("RGB").save(os.path.join("posts", irmao(nm, e)), quality=92)
     facts = {"risers": [{"name": x["name"], "country": x.get("country"), "rank_before": x["rank_before"], "rank_now": x["rank_now"],
                          "places_gained": x["rise"], "latest_tournament": x.get("tournament")} for x in rs],
              "period": f"{now.date() - timedelta(days=6)} to {now.date()}",

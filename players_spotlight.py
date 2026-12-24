@@ -81,6 +81,7 @@ def run(force=False, only=None):
         return
     wk = now.strftime("%G-W%V")
     st = _load(STATE, {})
+    import stories
     import stories_design as sd
     for sport in ("tennis", "padel"):
         if only and sport != only:
@@ -121,7 +122,7 @@ def run(force=False, only=None):
             qf = os.path.join("padel", "data", "stories.json")
         q = _load(qf, [])
         if not any(x["id"] == sid for x in q):
-            q.append({"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime()), "tags": tags})
+            q.append({"id": sid, "image": name, "sent": False, "created": time.strftime("%Y-%m-%d %H:%M", time.gmtime()), "tags": tags, **stories._layout_story(sport)})
             json.dump(q[-40:], open(qf, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
         au.mark_used(fn)
         s.update(n=n, week=wk, done=(s["done"] + [pick["name"]])[-50:] if pick["name"] not in s["done"] else s["done"])
