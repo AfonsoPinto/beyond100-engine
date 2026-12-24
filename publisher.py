@@ -113,7 +113,7 @@ def _tag(e):
         return "", ""
 
 
-def _user_tags(tag):
+def _user_tags(tag, fans=True):
     """JSON no formato da API do Instagram: jogador no centro da foto, torneio no topo."""
     pl, tn = tag if isinstance(tag, tuple) else (tag, "")
     out = []
@@ -124,6 +124,14 @@ def _user_tags(tag):
         out.append({"username": u, "x": x, "y": 0.45 if len(pls) <= 2 else (0.4 if i % 2 == 0 else 0.6)})
     if tn:
         out.append({"username": tn.lstrip("@"), "x": 0.5, "y": 0.12})
+    if fans:                                                # 24/12/2026 (Afonso): fanpages que nos repostam, junto do atleta
+        try:
+            import authorised
+            fs = authorised.fanpages([t["username"] for t in out], "tennis")[:max(0, 20 - len(out))]
+        except Exception:
+            fs = []
+        for i, u in enumerate(fs):
+            out.append({"username": u, "x": round((i + 1) / (len(fs) + 1), 3), "y": 0.88})
     return json.dumps(out) if out else ""
 
 
@@ -616,8 +624,18 @@ def send():
                     except ig_api.IGError as er0:          # identificação recusada (perfil privado/errado): sai sem ela
                         if not tags:
                             raise
-                        print(f"Post {e.get('id')}: identificação recusada ({str(er0)[:80]}), publica sem ela.")
-                        mid = ig_api.publish_image("tennis", url, _caption(e), None)
+                        so = _user_tags(_tag(e), fans=False) or None
+                        mid = None
+                        if so and so != tags:              # 24/12/2026: a recusa pode ser da fanpage -> tenta só com os atletas
+                            try:
+                                mid = ig_api.publish_image("tennis", url, _caption(e), so, collaborators=_col)
+                                if ig_api.LAST_COLLAB:
+                                    e["collab"] = ig_api.LAST_COLLAB
+                            except ig_api.IGError as er0b:
+                                er0 = er0b
+                        if not mid:
+                            print(f"Post {e.get('id')}: identificação recusada ({str(er0)[:80]}), publica sem ela.")
+                            mid = ig_api.publish_image("tennis", url, _caption(e), None)
                     ig_status.record("tennis", e.get("id"), True, mid)
                     e["ig_id"] = mid                 # 8/12/2026: para ligar às estatísticas sem adivinhar pela hora
                 except ig_api.IGError as er:

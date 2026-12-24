@@ -133,6 +133,13 @@ def publish_carousel(account, image_urls, caption, item_tags=None):
         except IGError as e:
             if not t:
                 raise
+            so = [x for x in (json.loads(t) if isinstance(t, str) else t) if x.get("y") != 0.88]      # 24/12/2026: y 0.88 = fanpage; tenta só com os atletas
+            if so and len(so) < len(json.loads(t) if isinstance(t, str) else t):
+                try:
+                    kids.append(_req("POST", f"{user_id(account)}/media", account, image_url=u, is_carousel_item="true", user_tags=json.dumps(so))["id"])
+                    continue
+                except IGError as e2:
+                    e = e2
             print(f"Carrossel: marcações recusadas no slide {i + 1} ({e}); sai sem elas.")
             kids.append(_req("POST", f"{user_id(account)}/media", account, image_url=u, is_carousel_item="true")["id"])
     for k in kids:
