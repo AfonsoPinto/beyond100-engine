@@ -31,6 +31,17 @@ BRAND = "@beyond100.tennis"
 WORD = "BEYOND100"          # 17/12/2026: o padel usa "BEYOND PADEL"
 
 
+def _layout(novo):
+    """24/12/2026: layout "foto inteira" (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
+    def deco(antigo):
+        def f(*a, **k):
+            import foto_cards
+            return foto_cards.liga(novo)(antigo)(*a, **k)
+        f.__name__, f.__doc__ = antigo.__name__, antigo.__doc__
+        return f
+    return deco
+
+
 def font(paths, size):
     for p in paths:
         if os.path.exists(p):
@@ -311,6 +322,7 @@ def _render_a(data, out, w, h, top_safe, bottom_safe, head_size, sum_size, tilt)
     return out
 
 
+@_layout("news")
 def render_news(data, out):
     """Post 1080x1350. Sem foto (não deve acontecer) usa o desenho simples."""
     if not (data.get("photo") and os.path.exists(data["photo"])):
@@ -318,6 +330,7 @@ def render_news(data, out):
     return _render_a(data, out, 1080, 1350, 48, 50, 70, 34, 0.2)
 
 
+@_layout("news_story")
 def render_news_story(data, out):
     """Story 1080x1920 no mesmo desenho; deixa livres as zonas do Instagram (topo ~250 px, fundo ~340 px)."""
     if not (data.get("photo") and os.path.exists(data["photo"])):

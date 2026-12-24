@@ -2519,6 +2519,12 @@ def _who(p):
             "handle": handle_of(p.get("name", ""), p.get("birthday"))}
 
 
+def _frase_sets(t, sets):
+    """24/12/2026: à melhor de cinco, quem perdia 0-2 estava "two sets down", não "down a set"."""
+    import foto_cards
+    return foto_cards.corrige_reviravolta(t, sets)
+
+
 def _headline(why, ev):
     """Frase curta para o cartão, só a partir de factos verificados (sem inventar)."""
     if ev:
@@ -2707,7 +2713,7 @@ def maybe_post(m, out_dir, force=False):
         _wd.update(photo=_fp, credit=_cr)
     d = {"winner": _wd, "loser": _who(pl), "sets": sets,
          "tournament": m.get("tournament", ""), "round": round_pt(m.get("round")),
-         "level": tag.upper(), "tag": "UPSET" if ev else "", "headline": _headline(why, ev)}
+         "level": tag.upper(), "tag": "UPSET" if ev else "", "headline": _frase_sets(_headline(why, ev), sets)}
     try:                                              # vencedor com 20 anos ou menos: a idade entra no título do cartão ("Into the final. At 17.")
         _ag = extras._tape({"name": pw.get("name"), "bd": pw.get("birthday")}).get("age")
         if isinstance(_ag, int) and 14 <= _ag <= int(os.environ.get("AGE_HEADLINE_MAX") or "20"):
@@ -2717,6 +2723,9 @@ def maybe_post(m, out_dir, force=False):
     pdir = os.path.join(out_dir, "post")
     os.makedirs(pdir, exist_ok=True)
     _facts = dict(slim(m), reasons=why)
+    import foto_cards
+    if foto_cards.sets_abaixo(sets) >= 2:
+        _facts["comeback_from"] = "two sets down"
     _facts.update(_past_context(m, w))
     d["style"] = _env("RESULT_STYLE", "C")   # 9/11/2026: um só modelo para resultados (C = moderno, placar em vidro); títulos: campeão; surpresa gigante: o seu
     _title = "final" in why and not ev and bool(_wd.get("photo"))
@@ -2730,7 +2739,7 @@ def maybe_post(m, out_dir, force=False):
         d["kicker"] = "UPSET" if ev else ("TITLE" if "final" in why else "WIN")
         d["round"] = d.get("round") or ""
         from captions import card_headline                       # 9/11/2026: IA sim, mas a soar a pessoa (sem "crown", "seizes"...); se falhar, frase fixa
-        d["edit_head"] = card_headline(_facts) or (d.get("headline") or "").rstrip(".") or None
+        d["edit_head"] = _frase_sets(card_headline(_facts), sets) or (d.get("headline") or "").rstrip(".") or None
     png = None
     _card_style = None
     if "giant" in why and _wd.get("photo"):                     # surpresa gigante: as caras dos dois (derrotado a P&B)
@@ -2742,7 +2751,7 @@ def maybe_post(m, out_dir, force=False):
             import upset_card
             _last = (pl.get("name") or "").split()[-1] if pl.get("name") else ""
             dg = dict(d, loser=_ld, level=tag.upper(),
-                      headline=(f"Down a set, still beat {_last}." if "comeback" in why else f"Beat {_last}.") if _last else d.get("headline"))
+                      headline=_frase_sets(f"Down a set, still beat {_last}." if "comeback" in why else f"Beat {_last}.", sets) if _last else d.get("headline"))
             if _env("RESULT_STYLE", "C") == "C":                  # 9/11/2026: surpresa gigante = modelo A (grafismo de TV + quem caiu)
                 import modern_cards
                 png = modern_cards.card_a({"sport": "tennis", "kicker": "GIANT UPSET", "level": tag.upper(), "tournament": d["tournament"],

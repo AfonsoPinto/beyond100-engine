@@ -15,10 +15,22 @@ THEMES = {
 CREAM, VOLT = (247, 242, 230), (217, 242, 61)
 
 
+def _layout(novo):
+    """24/12/2026: layout "foto inteira" (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
+    def deco(antigo):
+        def f(*a, **k):
+            import foto_cards
+            return foto_cards.liga(novo)(antigo)(*a, **k)
+        f.__name__, f.__doc__ = antigo.__name__, antigo.__doc__
+        return f
+    return deco
+
+
 def F(name, size):
     return ImageFont.truetype(FONTS + name, size)
 
 
+@_layout("top10")
 def render(d, out, theme="padel"):
     T = THEMES[theme]
     img = Image.new("RGB", (W, H))

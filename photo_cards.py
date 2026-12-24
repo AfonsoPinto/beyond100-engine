@@ -23,6 +23,17 @@ SANS_B = ["C:/Windows/Fonts/arialbd.ttf", "/System/Library/Fonts/Supplemental/Ar
           "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
 
 
+def _layout(novo):
+    """24/12/2026: layout "foto inteira" (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
+    def deco(antigo):
+        def f(*a, **k):
+            import foto_cards
+            return foto_cards.liga(novo)(antigo)(*a, **k)
+        f.__name__, f.__doc__ = antigo.__name__, antigo.__doc__
+        return f
+    return deco
+
+
 def font(paths, size):
     for p in paths:
         if os.path.exists(p):
@@ -298,6 +309,7 @@ def render_rank_news(d, out_path):
 
 
 # ------------------------------------------------------------------ antevisão de final ("who wins?")
+@_layout("preview")
 def render_preview(d, out_path):
     """d = {p1:{name,rank,photo,credit,handle}, p2:{...}, tournament, round ('FINAL'), level (ex. 'CHALLENGER 125'), when ('TODAY · 14:00 UTC')}
     Duas metades com foto (ou monograma), 'VS' ao centro, nomes e rankings em baixo e a pergunta 'Who wins?'."""
@@ -439,6 +451,7 @@ def _sq_fit(text, size, max_w, min_size=40):
     return size
 
 
+@_layout("match")
 def render_match_photo_v2(d, out_path):
     """Foto a toda a altura, nome enorme em letra condensada, título editorial, etiqueta vertical (WIN/UPSET/TITLE) e resultado numa linha.
     d = o mesmo de render_match_photo + date ('27 OCT 2026'), kicker, edit_head."""
@@ -496,6 +509,7 @@ def render_match_photo_v2(d, out_path):
 
 
 # ------------------------------------------------------------------ jogo importante, desenho 3: painel lateral
+@_layout("match")
 def render_match_photo_v3(d, out_path):
     """Painel verde à esquerda (marca, etiqueta, torneio, nome empilhado, ranking, resultado set a set) e foto à direita
     com o título editorial em baixo. d = o mesmo de render_match_photo_v2."""

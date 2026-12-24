@@ -19,6 +19,17 @@ PALETTE = {"tennis": {"bg": (8, 34, 26), "mid": (14, 58, 45), "acc": (217, 242, 
                      "brand": "BEYOND PADEL", "follow": "@beyond100.padel"}}
 
 
+def _layout(novo):
+    """24/12/2026: layout "foto inteira" (foto_cards.py); LAYOUT=antigo volta ao desenho desta função."""
+    def deco(antigo):
+        def f(*a, **k):
+            import foto_cards
+            return foto_cards.liga(novo)(antigo)(*a, **k)
+        f.__name__, f.__doc__ = antigo.__name__, antigo.__doc__
+        return f
+    return deco
+
+
 def F(weight, size):
     names = {"black": ["InterDisplay-Black.otf", "Inter-Black.otf"], "xb": ["InterDisplay-ExtraBold.otf", "Inter-ExtraBold.otf"],
              "bold": ["InterDisplay-Bold.otf", "Inter-Bold.otf"], "semi": ["InterDisplay-SemiBold.otf", "Inter-SemiBold.otf"],
@@ -104,6 +115,7 @@ def _footer(img, d, P, credit):
 
 
 # ------------------------------------------------------------------ A: scorebug
+@_layout("result_a")
 def card_a(d_, out):
     P = PALETTE[d_.get("sport", "tennis")]
     img = Image.new("RGBA", (W, H), P["bg"] + (255,))
@@ -158,6 +170,7 @@ def card_a(d_, out):
 
 
 # ------------------------------------------------------------------ B: poster
+@_layout("result_b")
 def card_b(d_, out):
     P = PALETTE[d_.get("sport", "tennis")]
     img = Image.new("RGBA", (W, H), P["bg"] + (255,))
@@ -201,6 +214,7 @@ def card_b(d_, out):
 
 
 # ------------------------------------------------------------------ C: app
+@_layout("result_c")
 def card_c(d_, out):
     P = PALETTE[d_.get("sport", "tennis")]
     img = Image.new("RGBA", (W, H), P["bg"] + (255,))
@@ -247,6 +261,7 @@ def card_c(d_, out):
 
 
 # ------------------------------------------------------------------ campeão no mesmo estilo (9/11/2026)
+@_layout("champion")
 def card_champion(d_, out):
     """d_ = {sport, name, rank, photo, credit, tournament, level, date, final:{opp, opp_rank, sets}, road:[(ronda, nome, rank)]}"""
     P = PALETTE[d_.get("sport", "tennis")]
@@ -352,6 +367,7 @@ def _card_list_single(d_, s, P, out):
     return out
 
 
+@_layout("lista")
 def card_list(d_, out):
     """Lista semanal no estilo novo: fundo com a foto do destaque desfocada e escura, título condensado e um painel de vidro
     por secção (destaque com foto + linhas).
